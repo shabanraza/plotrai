@@ -2,11 +2,14 @@ import {
   CITY_RATES,
   CONSTRUCTION_LAST_UPDATED,
   GROUND_ONLY_PERCENT,
+  STAGES,
   getRateSource,
   isBenchmarkCity,
   type CityRates,
   type FinishTier,
 } from './construction-cost-rates'
+import { STATE_CONTENT, getStateEntry } from './state-stamp-duty-content'
+import { chargesFor } from './stamp-duty-insights'
 import type { FaqItem } from '#/lib/seo'
 
 export interface CityContent {
@@ -485,6 +488,98 @@ export function getRelatedCities(slug: string): ReadonlyArray<CityContent> {
     out.push(c)
     if (out.length === RELATED_CITY_LIMIT) break
   }
+  return out
+}
+
+const TRACKED_CITIES = Object.keys(CITY_RATES).filter((c) => c !== 'Other')
+
+/** Where a city's standard rate sits among the cities we track. */
+export function cityRateStats(cityName: string) {
+  const r = getCityRates(cityName)
+  if (!r) return undefined
+  const rates = TRACKED_CITIES.map((c) => CITY_RATES[c].standard)
+  return {
+    count: TRACKED_CITIES.length,
+    average: rates.reduce((s, n) => s + n, 0) / rates.length,
+    higher: rates.filter((n) => n > r.standard).length,
+    lower: rates.filter((n) => n < r.standard).length,
+    min: Math.min(...rates),
+    max: Math.max(...rates),
+  }
+}
+
+/** Rupees per construction stage for one build: area × rate × stage share. */
+export function stageCostRows(r: CityRates, sqft: number, tier: FinishTier) {
+  return STAGES.map((s) => ({ ...s, cost: (sqft * r[tier] * s.percent) / 100 }))
+}
+
+const lakhText = (n: number) => `₹${(n / 100000).toLocaleString('en-IN', { maximumFractionDigits: 1 })} lakh`
+
+/**
+ * Paragraphs computed for one city: where its rate sits among tracked cities, how it compares
+ * with other cities in the same state (or nearby ones), what each finish upgrade adds, and the
+ * stamp duty on buying the plot from the state's rate table.
+ */
+export function buildCityInsights(content: CityContent): ReadonlyArray<string> {
+  const r = getCityRates(content.city)
+  const stats = cityRateStats(content.city)
+  if (!r || !stats) return []
+  const out: Array<string> = []
+  const area = 1200
+
+  const same = stats.count - 1 - stats.higher - stats.lower
+  const vsAvg = (r.standard - stats.average) * area
+  const others = stats.count - 1
+  const quarter = others / 4
+  const position =
+    stats.higher === 0 && same === 0
+      ? `the most expensive of the ${stats.count} cities we track`
+      : stats.lower === 0 && same === 0
+        ? `the least expensive of the ${stats.count} cities we track`
+        : `${stats.higher <= quarter ? 'near the top' : stats.lower <= quarter ? 'near the bottom' : 'in the middle'} of the ${stats.count} cities we track: ${stats.higher} cost more and ${stats.lower} cost less${same > 0 ? `, with ${same} at the same rate` : ''}`
+  out.push(
+    `At ${formatRupees(r.standard)}/sq ft for standard finish, ${content.city} is ${position}. The average standard rate across those cities is ${formatRupees(Math.round(stats.average))}/sq ft, so a ${area.toLocaleString('en-IN')} sq ft house here costs about ${lakhText(Math.abs(vsAvg))} ${vsAvg >= 0 ? 'more' : 'less'} than it would at the average rate.`,
+  )
+
+  const sameState = CITY_CONTENT.filter((c) => c.state === content.state && c.slug !== content.slug)
+  const peers = sameState.length > 0 ? sameState : (NEARBY[content.slug] ?? []).map((s) => CITY_BY_SLUG.get(s)).filter((c): c is CityContent => !!c).slice(0, 3)
+  const peerText = peers
+    .map((c) => {
+      const pr = getCityRates(c.city)
+      if (!pr) return null
+      const gap = (pr.standard - r.standard) * area
+      return gap === 0
+        ? `${c.city} is at the same ${formatRupees(pr.standard)}/sq ft`
+        : `${c.city} is ${formatRupees(pr.standard)}/sq ft, ${lakhText(Math.abs(gap))} ${gap > 0 ? 'more' : 'less'} on the same house`
+    })
+    .filter(Boolean)
+  if (peerText.length > 0) {
+    out.push(
+      `${sameState.length > 0 ? `Within ${content.state}` : 'Nearby'}, ${peerText.join('; ')}. Comparing ${area.toLocaleString('en-IN')} sq ft at standard finish.`,
+    )
+  }
+
+  const up1 = (r.standard - r.basic) * area
+  const up2 = (r.premium - r.standard) * area
+  const up3 = (r.luxury - r.premium) * area
+  out.push(
+    `Finish is the biggest lever after size. On a ${area.toLocaleString('en-IN')} sq ft house in ${content.city}, moving from basic to standard adds ${lakhText(up1)}, standard to premium adds ${lakhText(up2)}, and premium to luxury adds ${lakhText(up3)}. If the budget is tight, one option is to build the structure at standard and upgrade flooring and fittings later, room by room.`,
+  )
+
+  const stateContent = STATE_CONTENT.find((s) => s.displayName === content.state || s.state === content.state)
+  const stampEntry = stateContent ? getStateEntry(stateContent.state) : undefined
+  if (stateContent && stampEntry) {
+    const cityRow = stampEntry.cities?.find((c) => c.city === content.city)
+    const plot = 5_000_000
+    const entry = cityRow ? { ...stampEntry, default: cityRow.rates } : stampEntry
+    const male = chargesFor(entry, 'male', plot)
+    const female = chargesFor(entry, 'female', plot)
+    const where = cityRow ? content.city : stateContent.displayName
+    out.push(
+      `Buying the plot as well? Stamp duty and registration are separate from construction. At the ${where} rates on our stamp duty pages (${entry.default.male}% stamp duty for men, ${entry.default.female}% for women, plus ${entry.default.registration}% registration${entry.default.registrationCap ? ` capped at ${formatRupees(entry.default.registrationCap)}` : ''}), a ${lakhText(plot)} plot costs ${formatRupees(Math.round(male.total))} in government charges for a male buyer${female.total < male.total ? ` and ${formatRupees(Math.round(female.total))} for a female buyer` : ''}.`,
+    )
+  }
+
   return out
 }
 

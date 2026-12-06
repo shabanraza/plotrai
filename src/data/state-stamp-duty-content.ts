@@ -1,4 +1,5 @@
 import { STAMP_DUTY, type StateEntry } from './stamp-duty-rates'
+import { buildStateInsights as insightsFor, chargesFor, inr } from './stamp-duty-insights'
 import type { FaqItem } from '#/lib/seo'
 
 /**
@@ -261,6 +262,12 @@ export function getStateEntry(stateName: string): StateEntry | undefined {
   return STAMP_DUTY.find((s) => s.state === stateName)
 }
 
+/** Computed, state-specific paragraphs (rank, women's saving in ₹, city differences, caps). */
+export function buildStateInsights(content: StateContent): ReadonlyArray<string> {
+  const entry = getStateEntry(content.state)
+  return entry ? insightsFor(entry, content.displayName) : []
+}
+
 export function getAllStateSlugs(): ReadonlyArray<string> {
   return STATE_CONTENT.map((s) => s.slug)
 }
@@ -300,7 +307,21 @@ export function buildStateFaqs(content: StateContent): ReadonlyArray<FaqItem> {
     },
     {
       q: `How much stamp duty applies on a ₹1 crore flat in ${content.displayName}?`,
-      a: `For a ₹1 crore flat in ${content.displayName}, a male buyer pays ₹${(100 * r.male / 100).toLocaleString('en-IN')} lakh stamp duty + ₹${(100 * r.registration / 100).toLocaleString('en-IN')} lakh registration = ₹${((100 * (r.male + r.registration)) / 100).toLocaleString('en-IN')} lakh total. A female buyer pays ₹${((100 * (r.female + r.registration)) / 100).toLocaleString('en-IN')} lakh, saving about ₹${((100 * womenSavings) / 100).toFixed(1)} lakh where a concession applies.`,
+      a: (() => {
+        const male = chargesFor(entry, 'male', 10_000_000)
+        const female = chargesFor(entry, 'female', 10_000_000)
+        const saving = male.total - female.total
+        return `For a ₹1 crore flat in ${content.displayName}, a male buyer pays ${inr(male.stampDuty)} stamp duty + ${inr(male.registration)} registration = ${inr(male.total)} total. A female buyer pays ${inr(female.total)}${saving > 0 ? `, saving ${inr(saving)}` : ', the same as a male buyer'}.`
+      })(),
+    },
+    {
+      q: `How much stamp duty applies on a ₹50 lakh home in ${content.displayName}?`,
+      a: (() => {
+        const male = chargesFor(entry, 'male', 5_000_000)
+        const female = chargesFor(entry, 'female', 5_000_000)
+        const joint = chargesFor(entry, 'joint', 5_000_000)
+        return `On a ₹50 lakh home in ${content.displayName}, government charges are ${inr(male.total)} for a male buyer (${inr(male.stampDuty)} stamp duty + ${inr(male.registration)} registration), ${inr(female.total)} for a female buyer and ${inr(joint.total)} for joint male-female owners. This is cash on top of the property price; banks do not usually finance it.`
+      })(),
     },
     {
       q: `When is stamp duty paid on under-construction property in ${content.displayName}?`,

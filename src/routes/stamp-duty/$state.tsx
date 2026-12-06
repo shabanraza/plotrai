@@ -21,7 +21,9 @@ import {
   STATE_CONTENT,
   getStateEntry,
   buildStateFaqs,
+  buildStateInsights,
 } from '#/data/state-stamp-duty-content'
+import { exampleRows, inr, valueLabel } from '#/data/stamp-duty-insights'
 import { STAMP_DUTY_LAST_UPDATED } from '#/data/stamp-duty-rates'
 import { getArticleLinkItem } from '#/data/blog-content'
 import { softwareAppLd, faqPageLd } from '#/lib/seo'
@@ -87,6 +89,8 @@ function StateStampDutyPage() {
   const r = entry.default
   const faqs = buildStateFaqs(content)
   const womenSavings = r.male - r.female
+  const examples = exampleRows(entry)
+  const insights = buildStateInsights(content)
 
   // Other states for cross-linking — show 6 alphabetically nearest
   const otherStates = STATE_CONTENT.filter((s) => s.slug !== content.slug).slice(0, 8)
@@ -191,6 +195,39 @@ function StateStampDutyPage() {
             </div>
           </ToolSection>
         )}
+
+        <ToolSection
+          label="What you pay at common prices"
+          description={`Stamp duty plus registration in ${content.displayName}, worked out with the same maths as the calculator.`}
+        >
+          <div className="overflow-x-auto">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Property value</TableHead>
+                  <TableHead className="text-right">Male</TableHead>
+                  <TableHead className="text-right">Female</TableHead>
+                  <TableHead className="text-right">Joint</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {examples.map((row) => (
+                  <TableRow key={row.value}>
+                    <TableCell className="font-medium">{valueLabel(row.value)}</TableCell>
+                    <TableCell className="text-right tabular-nums">{inr(row.male.total)}</TableCell>
+                    <TableCell className="text-right tabular-nums">{inr(row.female.total)}</TableCell>
+                    <TableCell className="text-right tabular-nums">{inr(row.joint.total)}</TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </div>
+          <div className="flex max-w-[68ch] flex-col gap-3 text-base leading-relaxed text-[var(--foreground)]/80">
+            {insights.map((p, i) => (
+              <p key={i}>{p}</p>
+            ))}
+          </div>
+        </ToolSection>
 
         <ToolSection number="03" label="Run a custom calculation">
           <div className="flex flex-col gap-4 rounded-xl bg-[var(--muted)] p-5 sm:flex-row sm:items-center sm:justify-between">
