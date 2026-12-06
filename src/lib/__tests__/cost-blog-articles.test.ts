@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import {
   COST_BLOG_ARTICLES,
+  G1_AVERAGE_PERCENT,
   GROUND_ONLY_PERCENT,
+  g1Cost,
+  plotInUnits,
+  referenceCities,
   PMAY_EXAMPLE_SQFT,
   VILLAGE_REFERENCE,
   costRange,
@@ -150,6 +154,49 @@ describe('cost blog articles', () => {
     const text = JSON.stringify(CONSTRUCTION_COST_FAQS)
     expect(text).toContain(costRange(1000, 'standard'))
     expect(text).not.toContain('1300–1500')
+  })
+
+  it('picks low, middle and high reference cities from CITY_RATES', () => {
+    const { low, mid, high } = referenceCities()
+    const standard = Object.entries(CITY_RATES)
+      .filter(([city]) => city !== 'Other')
+      .map(([, r]) => r.standard)
+    expect(CITY_RATES[low].standard).toBe(Math.min(...standard))
+    expect(CITY_RATES[high].standard).toBe(Math.max(...standard))
+    expect(CITY_RATES[mid].standard).toBeGreaterThanOrEqual(CITY_RATES[low].standard)
+    expect(CITY_RATES[mid].standard).toBeLessThanOrEqual(CITY_RATES[high].standard)
+  })
+
+  it('prices G+1 as a full ground floor plus an upper floor without site and foundation', () => {
+    const factor = (100 - GROUND_ONLY_PERCENT) / 100
+    expect(g1Cost('Pune', 1000, 'standard')).toBeCloseTo(1000 * CITY_RATES.Pune.standard * (1 + factor))
+    expect(G1_AVERAGE_PERCENT).toBe(Math.round(((1 + factor) / 2) * 100))
+  })
+
+  it('expresses plot areas in gaj, sq m and cents', () => {
+    expect(plotInUnits(1200)).toBe('133.33 gaj (square yards), 111.48 sq m and 2.75 cents')
+  })
+
+  it('gives the 30x40 and 30x50 posts a full body with worked examples', () => {
+    const words = (a: object) =>
+      (JSON.stringify(a).match(/"[^"]*"/g) ?? [])
+        .join(' ')
+        .split(/\s+/)
+        .filter((w) => /[\p{L}\p{N}]/u.test(w)).length
+    for (const slug of ['30x40-house-construction-cost', '30x50-house-construction-cost']) {
+      const a = bySlug(slug)
+      expect(a.sections.length, slug).toBeGreaterThanOrEqual(8)
+      expect(words([a.sections, a.faqs]), slug).toBeGreaterThan(700)
+      expect(a.faqs.length, slug).toBeGreaterThanOrEqual(6)
+      expect(a.relatedTools, slug).toContain('/construction-cost-calculator')
+      expect(a.relatedTools, slug).toContain('/material-calculator')
+      expect(JSON.stringify(a), slug).not.toMatch(/NaN|undefined|Infinity/)
+    }
+    const example = tableOf('30x50-house-construction-cost', 'Worked example')
+    const { mid } = referenceCities()
+    const midRow = example.rows.find((r) => r[0].startsWith(mid))!
+    expect(midRow[2]).toBe(lakh(1250 * CITY_RATES[mid].standard))
+    expect(midRow[3]).toBe(lakh(g1Cost(mid, 1250, 'standard')))
   })
 
   it('links the new posts to each other and to known pages', () => {

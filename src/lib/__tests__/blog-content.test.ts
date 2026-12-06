@@ -49,6 +49,14 @@ describe('blog content', () => {
     }
   })
 
+  it('gives every article at least five sections and no broken computed values', () => {
+    for (const article of BLOG_ARTICLES) {
+      expect(article.sections.length, article.slug).toBeGreaterThanOrEqual(5)
+      expect(JSON.stringify(article), article.slug).not.toMatch(/NaN|undefined|Infinity/)
+      for (const s of article.sources) expect(s.url, article.slug).toMatch(/^https:\/\//)
+    }
+  })
+
   it('lists blog and hub urls in the sitemap, and not the redirected topic hubs', () => {
     const sitemap = readFileSync(SITEMAP_PATH, 'utf8')
 

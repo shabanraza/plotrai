@@ -1,5 +1,74 @@
 import type { FaqItem } from '#/lib/seo'
-import { COST_BLOG_ARTICLES } from '#/data/cost-blog-articles'
+import { COST_BLOG_ARTICLES, plotInUnits } from '#/data/cost-blog-articles'
+import { GROUND_ONLY_PERCENT, STAGES } from '#/data/construction-cost-rates'
+import { STAMP_DUTY } from '#/data/stamp-duty-rates'
+import {
+  COMPARISON_VALUE,
+  chargesFor,
+  inr,
+  stateTotals,
+  valueLabel,
+  womenConcessionStates,
+} from '#/data/stamp-duty-insights'
+import { costRange } from '#/lib/cost-format'
+import { calculateMaterials } from '#/lib/material-calc'
+
+/** Upper floor as a share of the ground floor: site preparation and foundation are paid once. */
+const UPPER_FACTOR = (100 - GROUND_ONLY_PERCENT) / 100
+
+const STATE_TOTALS = stateTotals()
+const CHEAPEST_STATE = STATE_TOTALS[STATE_TOTALS.length - 1]
+const DEAREST_STATE = STATE_TOTALS[0]
+
+const DELHI_RATES = (() => {
+  const entry = STAMP_DUTY.find((s) => s.state === 'Delhi (NCT)')
+  if (!entry) throw new Error('blog-content: no Delhi stamp duty entry')
+  return entry
+})()
+
+/** Illustrative values for the circle rate example. Examples, not real rates. */
+const CIRCLE_EXAMPLE = { agreement: 8_000_000, circle: 9_000_000 }
+
+const STEEL_STAGE_PERCENT = STAGES.filter((s) => ['structure', 'foundation'].includes(s.key)).reduce(
+  (sum, s) => sum + s.percent,
+  0,
+)
+
+/** Example slab for the steel guide: 1,000 sq ft at 125 mm. An example thickness, not a design value. */
+const SLAB_EXAMPLE = (() => {
+  const areaM2 = 1000 / 10.7639
+  const thicknessM = 0.125
+  const m = calculateMaterials('rcc_slab', { length: areaM2, width: 1, thickness: thicknessM })
+  return { volume: areaM2 * thicknessM, steel: m.steel, cement: m.cement }
+})()
+
+/** Materials per cubic metre for each concrete mix in the material calculator. */
+const PER_M3 = (['rcc_slab', 'pcc'] as const).map((el) => ({
+  el,
+  m: calculateMaterials(el, { length: 1, width: 1, thickness: 1 }),
+}))
+
+const round1 = (n: number) => n.toLocaleString('en-IN', { maximumFractionDigits: 1 })
+
+const NOBROKER_SOURCE = {
+  label: 'NoBroker Interiors — budget home interior design (Aug 2026)',
+  url: 'https://www.nobroker.in/interiors/design-guides/budget-home-interior-design/',
+}
+
+const CALCULATOR_SOURCE = {
+  label: 'Plotr Ai construction cost calculator (stage-wise split and 2026 city rates)',
+  url: 'https://plotrai.in/construction-cost-calculator',
+}
+
+const MATERIAL_SOURCE = {
+  label: 'Plotr Ai material calculator (mix ratios and per-cubic-metre quantities)',
+  url: 'https://plotrai.in/material-calculator',
+}
+
+const STAMP_DUTY_SOURCE = {
+  label: 'Plotr Ai stamp duty calculator (state rate table)',
+  url: 'https://plotrai.in/stamp-duty-calculator',
+}
 
 export type BlogCluster = 'property-buyer' | 'house-design' | 'materials-cost'
 
@@ -242,7 +311,7 @@ export const BLOG_ARTICLES: ReadonlyArray<BlogArticle> = [
     cluster: 'property-buyer',
     topicHubPath: '/property-buyer-guide',
     datePublished: '2026-07-03',
-    dateModified: '2026-07-03',
+    dateModified: '2026-12-06',
     readingTime: '8 min read',
     hero: {
       eyebrow: 'Property buyer guide',
@@ -291,6 +360,33 @@ export const BLOG_ARTICLES: ReadonlyArray<BlogArticle> = [
           'Write refund triggers into the token or booking receipt if due diligence fails.',
         ],
       },
+      {
+        heading: 'Add these checks for new, resale and plot purchases',
+        paragraphs: [
+          'The core checklist applies to every purchase, but each type of property adds its own papers. Ask for the extra documents early, because they often take the longest to arrive.',
+        ],
+        table: {
+          columns: ['Purchase type', 'Extra documents to ask for'],
+          rows: [
+            ['Under-construction flat', 'RERA registration, builder-buyer agreement and a payment plan tied to construction stages.'],
+            ['Resale flat', 'Previous sale deeds, society NOC and share certificate where the building is a cooperative society, and dues clearance.'],
+            ['Independent house', 'Sanctioned plan, completion or occupancy proof and the latest property tax receipt.'],
+            ['Residential plot', 'Approved layout, land-use status that allows housing, and an encumbrance certificate.'],
+          ],
+        },
+      },
+      {
+        heading: 'On registration day',
+        paragraphs: [
+          `Registration is where the paperwork becomes final, so treat it as a checklist of its own. Keep the stamp duty and registration money ready as separate cash: on a ${valueLabel(COMPARISON_VALUE)} home it ranges from ${inr(CHEAPEST_STATE.male)} in ${CHEAPEST_STATE.state} to ${inr(DEAREST_STATE.male)} in ${DEAREST_STATE.state} for a male buyer, at the rates in our stamp duty calculator.`,
+        ],
+        bullets: [
+          'Read the final deed before signing: names, property description, area and boundaries must match the title papers.',
+          'Carry identity proof for every buyer and seller, the stamp duty payment proof, and witnesses if your sub-registrar office asks for them.',
+          'Collect the registered deed or a certified copy and keep scanned copies in two places.',
+          'Apply for mutation or khata transfer in your name after registration, so tax and utility records follow the new owner.',
+        ],
+      },
     ],
     faqs: [
       {
@@ -328,6 +424,7 @@ export const BLOG_ARTICLES: ReadonlyArray<BlogArticle> = [
         label: 'UP RERA projects',
         url: 'https://uprera.azurewebsites.net/View_projects.aspx',
       },
+      STAMP_DUTY_SOURCE,
     ],
   },
   {
@@ -339,7 +436,7 @@ export const BLOG_ARTICLES: ReadonlyArray<BlogArticle> = [
     cluster: 'property-buyer',
     topicHubPath: '/property-buyer-guide',
     datePublished: '2026-07-03',
-    dateModified: '2026-07-03',
+    dateModified: '2026-12-06',
     readingTime: '7 min read',
     hero: {
       eyebrow: 'Property buyer guide',
@@ -385,6 +482,26 @@ export const BLOG_ARTICLES: ReadonlyArray<BlogArticle> = [
           'Move next to the property document checklist before paying a booking amount.',
           'Estimate stamp duty and registration separately from the builder quotation.',
           'Keep screenshots or PDFs of the RERA search result for negotiation and later reference.',
+        ],
+      },
+      {
+        heading: 'Red flags to look for in a RERA listing',
+        paragraphs: [
+          'Most listings look reassuring at a glance. These are the signs that deserve a second look or a direct question to the promoter before you pay anything.',
+        ],
+        bullets: [
+          'The registration number in the brochure does not open the same project on the portal.',
+          'The completion date has been pushed back more than once with no explanation in the documents.',
+          'Approvals or progress documents are missing, blank, or have not been updated for a long time.',
+          'The promoter entity on the portal is different from the company named on your booking form.',
+          'You are being sold a tower or phase that does not appear in the registration at all.',
+        ],
+      },
+      {
+        heading: 'Keep using the portal after you book',
+        paragraphs: [
+          'RERA is not a one-time check. Bookmark the project page and look at it before every major payment. If progress on the portal and progress on site disagree, ask the promoter in writing before releasing the next instalment.',
+          'Each state RERA authority also explains on its portal how buyers can raise a complaint. Knowing where that process lives, and keeping your own copies of the listing, agreement and payment receipts, makes it far easier to act if the project slips.',
         ],
       },
     ],
@@ -435,7 +552,7 @@ export const BLOG_ARTICLES: ReadonlyArray<BlogArticle> = [
     cluster: 'property-buyer',
     topicHubPath: '/property-buyer-guide',
     datePublished: '2026-07-03',
-    dateModified: '2026-07-03',
+    dateModified: '2026-12-06',
     readingTime: '6 min read',
     hero: {
       eyebrow: 'Property buyer guide',
@@ -482,6 +599,32 @@ export const BLOG_ARTICLES: ReadonlyArray<BlogArticle> = [
           'If you are comparing multiple cities, repeat the same math because benchmark behavior changes a lot across states.',
         ],
       },
+      {
+        heading: 'Worked example: when the circle rate is higher than the price',
+        paragraphs: [
+          `Take an illustrative Delhi flat agreed at ${valueLabel(CIRCLE_EXAMPLE.agreement)} where the circle rate puts the value at ${valueLabel(CIRCLE_EXAMPLE.circle)}. Duty is charged on the higher figure, so the buyer pays on ${valueLabel(CIRCLE_EXAMPLE.circle)}, not on the price they negotiated.`,
+          `At Delhi's rates in our calculator (${DELHI_RATES.default.male}% stamp duty for men, ${DELHI_RATES.default.female}% for women, plus ${DELHI_RATES.default.registration}% registration), that difference changes the cash needed on registration day.`,
+        ],
+        table: {
+          columns: ['Buyer', `Charges on ${valueLabel(CIRCLE_EXAMPLE.agreement)}`, `Charges on ${valueLabel(CIRCLE_EXAMPLE.circle)}`, 'Extra cash'],
+          rows: (['male', 'female'] as const).map((g) => {
+            const low = chargesFor(DELHI_RATES, g, CIRCLE_EXAMPLE.agreement).total
+            const high = chargesFor(DELHI_RATES, g, CIRCLE_EXAMPLE.circle).total
+            return [g === 'male' ? 'Male' : 'Female', inr(low), inr(high), inr(high - low)]
+          }),
+        },
+      },
+      {
+        heading: 'Where to look up the circle rate',
+        paragraphs: [
+          'Each state publishes its own benchmark under its own name: circle rate in Delhi, ready reckoner rate in Maharashtra, guidance value in Karnataka. The official portals in the sources below are the place to check, and our Delhi circle rate tool shows the Delhi categories with their minimum values.',
+        ],
+        bullets: [
+          'Find the locality or category that matches the property, not a nearby one.',
+          'Check whether the rate is for land, built-up area or both, and which floor or age factors apply.',
+          'Save or print the page you used, with the date, for your own records.',
+        ],
+      },
     ],
     faqs: [
       {
@@ -515,6 +658,11 @@ export const BLOG_ARTICLES: ReadonlyArray<BlogArticle> = [
         label: 'Maharashtra ready reckoner guidance',
         url: 'https://igrmaharashtra.gov.in/',
       },
+      {
+        label: 'Karnataka Kaveri services (guidance value)',
+        url: 'https://kaveri.karnataka.gov.in/',
+      },
+      STAMP_DUTY_SOURCE,
     ],
   },
   {
@@ -526,7 +674,7 @@ export const BLOG_ARTICLES: ReadonlyArray<BlogArticle> = [
     cluster: 'property-buyer',
     topicHubPath: '/property-buyer-guide',
     datePublished: '2026-07-03',
-    dateModified: '2026-07-03',
+    dateModified: '2026-12-06',
     readingTime: '7 min read',
     hero: {
       eyebrow: 'Property buyer guide',
@@ -573,6 +721,27 @@ export const BLOG_ARTICLES: ReadonlyArray<BlogArticle> = [
           'Carry the same estimate into your overall acquisition spreadsheet so you do not underfund the closing day.',
         ],
       },
+      {
+        heading: `What a ${valueLabel(COMPARISON_VALUE)} home costs to register in each state`,
+        paragraphs: [
+          `The same ${valueLabel(COMPARISON_VALUE)} home can cost very different amounts to register depending on the state. This table applies each state's default stamp duty and registration rate from our calculator, including registration caps where a state has one. City rates, rural rates and slab rules can change the figure, so open your state page for the detail.`,
+        ],
+        table: {
+          columns: ['State', 'Male buyer', 'Female buyer'],
+          rows: STATE_TOTALS.map((t) => [t.state, inr(t.male), inr(t.female)]),
+        },
+      },
+      {
+        heading: 'States where registering in a woman’s name saves money',
+        paragraphs: [
+          `${womenConcessionStates().length} of the ${STATE_TOTALS.length} states and union territories in our calculator charge women less than men on a ${valueLabel(COMPARISON_VALUE)} home. The saving below is the difference in total government charges at that value.`,
+          'Eligibility rules differ: some states apply the women’s rate only below a value limit, and joint ownership may get a separate rate. Confirm the conditions on the state portal before you decide whose name goes on the deed.',
+        ],
+        table: {
+          columns: ['State', `Saving on ${valueLabel(COMPARISON_VALUE)}`],
+          rows: womenConcessionStates().map((s) => [s.state, inr(s.saving)]),
+        },
+      },
     ],
     faqs: [
       {
@@ -606,6 +775,7 @@ export const BLOG_ARTICLES: ReadonlyArray<BlogArticle> = [
         label: 'Karnataka Kaveri services',
         url: 'https://kaveri.karnataka.gov.in/',
       },
+      STAMP_DUTY_SOURCE,
     ],
   },
   {
@@ -617,7 +787,7 @@ export const BLOG_ARTICLES: ReadonlyArray<BlogArticle> = [
     cluster: 'house-design',
     topicHubPath: '/house-design',
     datePublished: '2026-07-03',
-    dateModified: '2026-07-03',
+    dateModified: '2026-12-06',
     readingTime: '7 min read',
     hero: {
       eyebrow: 'House design guide',
@@ -664,6 +834,20 @@ export const BLOG_ARTICLES: ReadonlyArray<BlogArticle> = [
           'Run the layout through a Vastu review only after the basic circulation works.',
         ],
       },
+      {
+        heading: 'A 30x40 plot in other units',
+        paragraphs: [
+          `A 30x40 plot is 1,200 sq ft, which is ${plotInUnits(1200)}. Sellers in different regions quote the same plot in different units, so convert before you compare prices per unit.`,
+          'After front, rear and side setbacks, our cost guides budget about 1,000 sq ft of built-up area per floor on a 30x40 plot. Your local bye-laws and plot width decide the real figure, so treat 1,000 sq ft as a starting point for planning, not a promise.',
+        ],
+      },
+      {
+        heading: 'Price the plan before you freeze it',
+        paragraphs: [
+          `A plan is only good if you can afford to build it. At our 2026 city rates, about 1,000 sq ft on the ground floor costs ${costRange(1000, 'standard')} at standard finish. A G+1 house with the same area on each floor costs ${costRange(1000, 'standard', 1 + UPPER_FACTOR)}, because the upper floor reuses the foundation and costs about ${Math.round(UPPER_FACTOR * 100)}% of the ground floor.`,
+          'If those numbers stretch the budget, adjust the plan now: fewer bathrooms, a simpler roof, or building the second floor later on a foundation designed for it. Our 30x40 construction cost guide breaks the budget down by finish, city and stage.',
+        ],
+      },
     ],
     faqs: [
       {
@@ -697,6 +881,7 @@ export const BLOG_ARTICLES: ReadonlyArray<BlogArticle> = [
         label: 'DDA building byelaws overview',
         url: 'https://dda.gov.in/',
       },
+      CALCULATOR_SOURCE,
     ],
   },
   {
@@ -708,7 +893,7 @@ export const BLOG_ARTICLES: ReadonlyArray<BlogArticle> = [
     cluster: 'house-design',
     topicHubPath: '/house-design',
     datePublished: '2026-07-03',
-    dateModified: '2026-07-03',
+    dateModified: '2026-12-06',
     readingTime: '6 min read',
     hero: {
       eyebrow: 'House design guide',
@@ -755,6 +940,32 @@ export const BLOG_ARTICLES: ReadonlyArray<BlogArticle> = [
           'If the plot is tight, prioritize daylight, privacy, and plumbing efficiency before ornamental rules.',
         ],
       },
+      {
+        heading: 'Common mistakes on north-facing plots',
+        paragraphs: [
+          'Most problems on north-facing plots come from treating the road side as the only thing that matters. Watch for these when you review a draft plan.',
+        ],
+        bullets: [
+          'A front living room with full-height glass and no buffer, so the room is on display from the road.',
+          'Parking that blocks the main entry or forces guests to walk past the kitchen door.',
+          'A staircase squeezed into a corner that makes a future rental floor impossible to separate.',
+          'Bathrooms scattered across the plan, which means longer plumbing runs and more leak points.',
+          'Bedroom windows that open straight onto a neighbour’s wall because side setbacks were ignored.',
+        ],
+      },
+      {
+        heading: 'A checklist before you freeze the drawings',
+        paragraphs: [
+          'Run through this list with your architect or family once the layout feels right. Each point is cheaper to fix on paper than on site.',
+        ],
+        bullets: [
+          'Walk the plan from the gate: entry, parking, living, kitchen. Does each step feel natural?',
+          'Mark furniture at real size and check the clear walking width around it.',
+          'Check daylight in every bedroom and the kitchen at the times you use them.',
+          'Confirm the stair and the plumbing shaft work for any floor you may add later.',
+          'Price the plan with the construction cost calculator before you finalise room sizes.',
+        ],
+      },
     ],
     faqs: [
       {
@@ -795,7 +1006,7 @@ export const BLOG_ARTICLES: ReadonlyArray<BlogArticle> = [
     cluster: 'house-design',
     topicHubPath: '/house-design',
     datePublished: '2026-07-03',
-    dateModified: '2026-07-03',
+    dateModified: '2026-12-06',
     readingTime: '7 min read',
     hero: {
       eyebrow: 'House design guide',
@@ -841,6 +1052,33 @@ export const BLOG_ARTICLES: ReadonlyArray<BlogArticle> = [
           'If you care about Vastu, review the finished floor split rather than isolated rooms.',
         ],
       },
+      {
+        heading: 'What a duplex costs compared with a single floor',
+        paragraphs: [
+          `For the same built-up area, a duplex is a little cheaper to build than a single sprawling floor. In our stage-wise model, site preparation and foundation are ${GROUND_ONLY_PERCENT}% of a single-storey cost and are paid once, so the upper floor costs about ${Math.round(UPPER_FACTOR * 100)}% of the ground floor.`,
+          'A duplex also needs about half the ground footprint, which matters on a small plot. The trade-off is the staircase, which takes floor area on both levels.',
+        ],
+        table: {
+          columns: ['1,400 sq ft home, standard finish', 'Estimated cost'],
+          rows: [
+            ['Single floor (1,400 sq ft)', costRange(1400, 'standard')],
+            ['Duplex (700 + 700 sq ft)', costRange(700, 'standard', 1 + UPPER_FACTOR)],
+          ],
+        },
+      },
+      {
+        heading: 'Stair planning checklist',
+        paragraphs: [
+          'Because the stair shapes both floors, settle these points before room sizes are fixed.',
+        ],
+        bullets: [
+          'Where does the stair start? Near the entry keeps the upper floor private from guests in the living room.',
+          'Is there daylight on the stair, from a window or a skylight, so it is safe to use without lights in the day?',
+          'Can the upper floor be closed off later with its own door if it becomes a separate unit?',
+          'Does storage under the stair have a real use, such as a utility or puja space, or is it dead space?',
+          'Have the structural engineer confirm the stair, landing and beams before the slab drawings are issued.',
+        ],
+      },
     ],
     faqs: [
       {
@@ -870,6 +1108,7 @@ export const BLOG_ARTICLES: ReadonlyArray<BlogArticle> = [
         label: 'National Building Code of India overview',
         url: 'https://www.bis.gov.in/',
       },
+      CALCULATOR_SOURCE,
     ],
   },
   {
@@ -881,7 +1120,7 @@ export const BLOG_ARTICLES: ReadonlyArray<BlogArticle> = [
     cluster: 'house-design',
     topicHubPath: '/house-design',
     datePublished: '2026-07-03',
-    dateModified: '2026-07-03',
+    dateModified: '2026-12-06',
     readingTime: '6 min read',
     hero: {
       eyebrow: 'House design guide',
@@ -928,6 +1167,32 @@ export const BLOG_ARTICLES: ReadonlyArray<BlogArticle> = [
           'Review Vastu last if directional balance matters for the family.',
         ],
       },
+      {
+        heading: 'Step by step: from a 2D plan to a useful 3D view',
+        paragraphs: ['This sequence gives the model the best chance of reading your plan correctly.'],
+        bullets: [
+          'Start from the clearest version of the plan you have: a scan or export, not a phone photo at an angle.',
+          'Crop away title blocks, notes and margins so only the floor plan is left.',
+          'Make sure room labels are readable; they help the model guess which room is which.',
+          'Generate the view, then compare it room by room with the plan rather than judging the overall picture.',
+          'Note anything that looks wrong, fix the input, and run it again instead of accepting the first result.',
+        ],
+      },
+      {
+        heading: 'Common problems and quick fixes',
+        paragraphs: [
+          'Most bad renders come from a handful of input problems. Fix the input first before assuming the tool cannot handle your plan.',
+        ],
+        table: {
+          columns: ['Problem in the render', 'Likely fix'],
+          rows: [
+            ['Walls in the wrong place', 'Use a cleaner plan with solid wall lines and less text.'],
+            ['Rooms used for the wrong purpose', 'Add or enlarge room labels such as kitchen or bedroom.'],
+            ['Furniture too big or too small', 'Treat the render as a mood check, not a measured drawing; check sizes against the plan.'],
+            ['Doors or windows missing', 'Make openings visible in the plan; faint symbols are often skipped.'],
+          ],
+        },
+      },
     ],
     faqs: [
       {
@@ -968,7 +1233,7 @@ export const BLOG_ARTICLES: ReadonlyArray<BlogArticle> = [
     cluster: 'materials-cost',
     topicHubPath: '/construction-materials',
     datePublished: '2026-07-03',
-    dateModified: '2026-07-03',
+    dateModified: '2026-12-06',
     readingTime: '7 min read',
     hero: {
       eyebrow: 'Construction materials guide',
@@ -1015,6 +1280,28 @@ export const BLOG_ARTICLES: ReadonlyArray<BlogArticle> = [
           'Keep a dedicated contingency for structural materials rather than one generic buffer.',
         ],
       },
+      {
+        heading: 'How much of the budget sits in the steel-heavy stages',
+        paragraphs: [
+          `In our stage-wise model, the RCC structure and the foundation together take ${STEEL_STAGE_PERCENT}% of a house budget. Those are the stages where steel is bought, so that is the part of the budget a steel price change can move.`,
+          `On a 1,000 sq ft house at standard finish, which costs ${costRange(1000, 'standard')} across the cities we track, the structure and foundation stages come to ${costRange(1000, 'standard', STEEL_STAGE_PERCENT / 100)}. Steel is only one material inside that figure, alongside cement, sand, aggregate and labour.`,
+        ],
+        table: {
+          columns: ['Stage', 'Share of cost', 'On 1,000 sq ft, standard'],
+          rows: STAGES.filter((s) => ['foundation', 'structure'].includes(s.key)).map((s) => [
+            s.label,
+            `${s.percent}%`,
+            costRange(1000, 'standard', s.percent / 100),
+          ]),
+        },
+      },
+      {
+        heading: 'Example: steel in one roof slab',
+        paragraphs: [
+          `Our material calculator uses ${round1(calculateMaterials('rcc_slab', { length: 1, width: 1, thickness: 1 }).steel)} kg of steel per cubic metre of RCC slab and ${round1(calculateMaterials('rcc_column', { length: 1, width: 1, thickness: 1 }).steel)} kg per cubic metre of column. Those are planning thumb rules; your structural drawings decide the real figure.`,
+          `As an illustration, a 1,000 sq ft slab cast 125 mm thick (an example thickness, not a design value) is about ${round1(SLAB_EXAMPLE.volume)} cubic metres of concrete. At the slab rule that is roughly ${Math.round(SLAB_EXAMPLE.steel).toLocaleString('en-IN')} kg of steel and ${Math.round(SLAB_EXAMPLE.cement)} bags of cement. Multiply the steel weight by your local per-kg price to see what a price change means for one slab.`,
+        ],
+      },
     ],
     faqs: [
       {
@@ -1048,6 +1335,8 @@ export const BLOG_ARTICLES: ReadonlyArray<BlogArticle> = [
         label: 'Times of India steel price impact report',
         url: 'https://timesofindia.indiatimes.com/city/coimbatore/20-rise-in-steel-prices-likely-to-slow-down-construction-activity/articleshow/128728821.cms',
       },
+      CALCULATOR_SOURCE,
+      MATERIAL_SOURCE,
     ],
   },
   {
@@ -1059,7 +1348,7 @@ export const BLOG_ARTICLES: ReadonlyArray<BlogArticle> = [
     cluster: 'materials-cost',
     topicHubPath: '/construction-materials',
     datePublished: '2026-07-03',
-    dateModified: '2026-07-03',
+    dateModified: '2026-12-06',
     readingTime: '6 min read',
     hero: {
       eyebrow: 'Construction materials guide',
@@ -1100,6 +1389,32 @@ export const BLOG_ARTICLES: ReadonlyArray<BlogArticle> = [
           'Revisit the choice if the project timeline compresses or supervision changes.',
         ],
       },
+      {
+        heading: 'What one cubic metre of concrete needs',
+        paragraphs: [
+          'Whichever way you go, the ingredients are the same. Our material calculator uses an M20 (1:1.5:3) mix for RCC and 1:2:4 for PCC. These are the quantities it works with for one cubic metre; use them to check a site-mix estimate or to compare against an RMC quote per cubic metre.',
+        ],
+        table: {
+          columns: ['Mix', 'Cement (50 kg bags)', 'Sand (cu ft)', 'Aggregate (cu ft)'],
+          rows: PER_M3.map(({ el, m }) => [
+            el === 'pcc' ? 'PCC 1:2:4' : 'RCC M20 1:1.5:3',
+            round1(m.cement),
+            round1(m.sand),
+            round1(m.aggregate),
+          ]),
+        },
+      },
+      {
+        heading: 'Questions to ask before you order either',
+        paragraphs: ['Get the answers in writing; they decide whether the concrete that reaches your slab is the concrete you paid for.'],
+        bullets: [
+          'RMC: which grade will be supplied, and will the delivery note state it?',
+          'RMC: how long is the travel time to site, and is a pump included or charged separately?',
+          'RMC: will the supplier share test results for the batch?',
+          'Site mix: who measures cement, sand and aggregate for each batch, and with what?',
+          'Site mix: how will water be controlled, and who supervises curing after the pour?',
+        ],
+      },
     ],
     faqs: [
       {
@@ -1133,6 +1448,7 @@ export const BLOG_ARTICLES: ReadonlyArray<BlogArticle> = [
         label: 'BIS',
         url: 'https://www.bis.gov.in/',
       },
+      MATERIAL_SOURCE,
     ],
   },
   {
@@ -1144,7 +1460,7 @@ export const BLOG_ARTICLES: ReadonlyArray<BlogArticle> = [
     cluster: 'materials-cost',
     topicHubPath: '/construction-materials',
     datePublished: '2026-07-03',
-    dateModified: '2026-07-03',
+    dateModified: '2026-12-06',
     readingTime: '6 min read',
     hero: {
       eyebrow: 'Construction materials guide',
@@ -1186,6 +1502,24 @@ export const BLOG_ARTICLES: ReadonlyArray<BlogArticle> = [
           'Use a smaller feature area if the full-room design pushes the interior budget too far.',
         ],
       },
+      {
+        heading: 'Where false ceiling sits in the whole budget',
+        paragraphs: [
+          `In our construction cost model, false ceiling is part of the flooring and finishing stage, which is ${STAGES.find((s) => s.key === 'finishing')?.percent}% of a house budget alongside tiles, doors, windows and the kitchen counter. Of our finish tiers, only premium lists false ceilings in its specification.`,
+          'If you buy a flat or build at standard finish, budget the ceiling with your interiors instead. NoBroker Interiors (Aug 2026) includes a basic false ceiling and lighting in its full 2BHK interior averages, so check whether your interior quote already covers it before getting a separate one.',
+        ],
+      },
+      {
+        heading: 'Questions to ask before you accept a quote',
+        paragraphs: ['Two quotes at the same rate per sq ft can describe very different jobs. Ask each contractor to answer these in writing.'],
+        bullets: [
+          'Is the rate per sq ft of ceiling area, or are coves and drops charged by running foot on top?',
+          'Which board and which frame brand and thickness are included?',
+          'Are moisture-resistant boards used near the kitchen and bathrooms?',
+          'Are light cut-outs, profile lights and wiring included, or only the board?',
+          'Is painting of the ceiling included, and what warranty covers cracks at joints?',
+        ],
+      },
     ],
     faqs: [
       {
@@ -1215,6 +1549,8 @@ export const BLOG_ARTICLES: ReadonlyArray<BlogArticle> = [
         label: 'Saint-Gobain Gyproc India',
         url: 'https://www.gyproc.in/',
       },
+      NOBROKER_SOURCE,
+      CALCULATOR_SOURCE,
     ],
   },
   {
@@ -1226,7 +1562,7 @@ export const BLOG_ARTICLES: ReadonlyArray<BlogArticle> = [
     cluster: 'materials-cost',
     topicHubPath: '/construction-materials',
     datePublished: '2026-07-03',
-    dateModified: '2026-07-03',
+    dateModified: '2026-12-06',
     readingTime: '7 min read',
     hero: {
       eyebrow: 'Construction materials guide',
@@ -1267,6 +1603,32 @@ export const BLOG_ARTICLES: ReadonlyArray<BlogArticle> = [
           'Keep a line item for appliances and countertop if your vendor quote excludes them.',
         ],
       },
+      {
+        heading: 'Where the kitchen sits in the interior budget',
+        paragraphs: [
+          'The kitchen is usually bought as part of a full home interior. NoBroker Interiors (Aug 2026) gives these averages for a full 2BHK interior covering the kitchen, wardrobes, TV unit, and basic false ceiling and lighting. The kitchen is one of the largest items inside that total.',
+          'Because a kitchen is hard to redo, it is usually the last place to cut. Save on decorative items and loose furniture first.',
+        ],
+        table: {
+          columns: ['City tier', 'Full 2BHK interior, including kitchen'],
+          rows: [
+            ['Metro', '₹8–13 lakh'],
+            ['Tier-2 city', '₹6–10 lakh'],
+            ['Tier-3 town', '₹4.5–8 lakh'],
+          ],
+        },
+      },
+      {
+        heading: 'What a kitchen quote should list',
+        paragraphs: ['A one-line kitchen price hides the choices that decide quality. Ask for these to be itemised.'],
+        bullets: [
+          'Carcass and shutter material, for example BWP plywood, HDHMR or MDF.',
+          'Shutter finish, such as laminate, acrylic or PU paint.',
+          'Hardware brand for hinges, channels and baskets, and its warranty.',
+          'Countertop material and whether the sink, hob and chimney are included.',
+          'Whether 18% GST is included in the price or added on top.',
+        ],
+      },
     ],
     faqs: [
       {
@@ -1296,6 +1658,7 @@ export const BLOG_ARTICLES: ReadonlyArray<BlogArticle> = [
         label: 'Hettich India',
         url: 'https://www.hettich.com/in_EN/home',
       },
+      NOBROKER_SOURCE,
     ],
   },
   ...COST_BLOG_ARTICLES,

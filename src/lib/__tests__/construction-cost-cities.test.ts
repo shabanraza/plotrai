@@ -188,7 +188,8 @@ describe('rate scale labelling', () => {
     const text = JSON.stringify(COST_BLOG_ARTICLES)
     expect(text).toContain(`InfraLens (24 Oct 2026) for ${INFRALENS_CITIES.length} cities; Plotr Ai benchmark (2026-Q2) for the rest`)
     expect(text).not.toContain('Plotr Ai construction rate benchmarks for')
-    for (const a of COST_BLOG_ARTICLES) expect(a.dateModified).toBe('2026-11-21')
+    // Modified on or after the InfraLens rate refresh (ISO dates compare as strings)
+    for (const a of COST_BLOG_ARTICLES) expect(a.dateModified >= '2026-11-21').toBe(true)
   })
 
   it('uses the Bangalore page rates and North Bangalore rates in the right FAQ', () => {

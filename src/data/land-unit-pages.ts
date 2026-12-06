@@ -1,5 +1,5 @@
 import type { FaqItem } from '#/lib/seo'
-import { convertLandArea, type UnitKey } from '#/lib/plot-units'
+import { LAND_UNITS, convertLandArea, type UnitKey } from '#/lib/plot-units'
 
 /**
  * Programmatic unit-pair pages served at /convert/{slug}.
@@ -486,12 +486,22 @@ export function formatArea(n: number) {
   if (n === 0) return '0'
   if (Math.abs(n) >= 1000) return n.toLocaleString('en-IN', { maximumFractionDigits: 2 })
   if (Math.abs(n) >= 1) return Number(n.toFixed(3)).toString()
-  return Number(n.toFixed(4)).toString()
+  if (Math.abs(n) >= 0.01) return Number(n.toFixed(4)).toString()
+  // Very small values keep three significant digits instead of rounding to 0.
+  const sig = Number(n.toPrecision(3))
+  return Math.abs(sig) >= 1e-6 ? sig.toString() : n.toPrecision(3)
 }
 
-/** "1 bigha (UP)" or "1 gaj". */
+/** Word units take an "s" for any amount other than 1; "sq ft", "sq m" and "gaj" do not change. */
+export function unitName(short: string, amount: number | string) {
+  const n = typeof amount === 'number' ? amount : Number(String(amount).replace(/,/g, ''))
+  if (n === 1 || short.startsWith('sq ') || short === 'gaj') return short
+  return `${short}s`
+}
+
+/** "1 bigha (UP)", "2 bighas (UP)" or "1 gaj". */
 export function qualifiedUnit(page: UnitPairPage, amount: number | string) {
-  return `${amount} ${page.fromShort}${page.fromQualifier ? ` (${page.fromQualifier})` : ''}`
+  return `${amount} ${unitName(page.fromShort, amount)}${page.fromQualifier ? ` (${page.fromQualifier})` : ''}`
 }
 
 /** Name of the unit whose size the state table shows. */
@@ -521,6 +531,12 @@ export function buildUnitPageFaqs(page: UnitPairPage): ReadonlyArray<FaqItem> {
       a: `Multiply the number of ${page.fromShort} by ${one} to get ${page.toShort}.`,
     },
   ]
+  if (page.to !== 'sqft') {
+    faqs.push({
+      q: `How many ${page.toShort} is a 30x40 plot?`,
+      a: `A 30x40 plot is 1,200 sq ft, which is ${formatArea(convertLandArea(1200, 'sqft', page.to))} ${page.toShort}${page.from !== 'sqft' ? ` or ${formatArea(convertLandArea(1200, 'sqft', page.from))} ${page.fromShort}` : ''}.`,
+    })
+  }
   if (page.variants) {
     faqs.push({
       q: `Is 1 ${variantUnit(page)} the same size in every state?`,
@@ -528,6 +544,160 @@ export function buildUnitPageFaqs(page: UnitPairPage): ReadonlyArray<FaqItem> {
     })
   }
   return faqs
+}
+
+const UNIT_SHORT: Partial<Record<UnitKey, string>> = {
+  sqft: 'sq ft',
+  sqm: 'sq m',
+  sqyd: 'gaj',
+  acre: 'acre',
+  hectare: 'hectare',
+  cent: 'cent',
+  gunta: 'gunta',
+  marla: 'marla',
+  kanal: 'kanal',
+}
+
+/** One `from` unit expressed in the other common units (the page's own two units left out). */
+export function otherUnitRows(page: UnitPairPage): ReadonlyArray<{ unit: string; value: string }> {
+  return (Object.keys(UNIT_SHORT) as Array<UnitKey>)
+    .filter((u) => u !== page.from && u !== page.to)
+    .map((u) => ({ unit: UNIT_SHORT[u] ?? u, value: formatArea(convertLandArea(1, page.from, u)) }))
+}
+
+const VARYING = /^(bigha|biswa)_/
+
+export interface RegionalTable {
+  /** Amount converted in every region, in `from` units */
+  amount: number
+  /** Which side of the pair changes size by region */
+  varies: 'from' | 'to'
+  rows: ReadonlyArray<{ region: string; value: string; raw: number }>
+}
+
+/**
+ * The same amount converted at each regional size of the unit that varies. When the `from` unit
+ * varies we convert a small round amount of it; when the `to` unit varies we convert the area of
+ * one default-size unit, so the table shows how many local units that land would be.
+ * Pairs where both sides vary together (bigha ↔ biswa) keep the same ratio everywhere, so no table.
+ */
+export function regionalRows(page: UnitPairPage): RegionalTable | undefined {
+  if (!page.variants) return undefined
+  const fromVaries = VARYING.test(page.from)
+  const toVaries = VARYING.test(page.to)
+  if (fromVaries === toVaries) return undefined
+  if (fromVaries) {
+    const amount = page.commonValues.find((v) => v >= 2) ?? 1
+    const toSqft = LAND_UNITS[page.to].toSqft
+    return {
+      amount,
+      varies: 'from',
+      rows: page.variants.map((v) => {
+        const raw = (amount * v.sqft) / toSqft
+        return { region: v.region, value: formatArea(raw), raw }
+      }),
+    }
+  }
+  const amount = LAND_UNITS[page.to].toSqft / LAND_UNITS[page.from].toSqft
+  return {
+    amount,
+    varies: 'to',
+    rows: page.variants.map((v) => {
+      const raw = (amount * LAND_UNITS[page.from].toSqft) / v.sqft
+      return { region: v.region, value: formatArea(raw), raw }
+    }),
+  }
+}
+
+const PLOT_SIZES: ReadonlyArray<[label: string, sqft: number]> = [
+  ['20x30', 600],
+  ['30x40', 1200],
+  ['30x50', 1500],
+  ['40x60', 2400],
+]
+
+/** Worked arithmetic, common plot sizes in both units, and the regional spread where it applies. */
+export function buildUnitPageInsights(page: UnitPairPage): ReadonlyArray<string> {
+  const factor = pageFactor(page)
+  const sample = page.commonValues[Math.floor(page.commonValues.length / 2)]
+  const out: Array<string> = []
+
+  // The factor is shown to six significant digits and the result is worked out from that shown
+  // factor, so the sum on the page multiplies out.
+  const inverse = 1 / factor
+  const shown = Number((factor >= 1 ? factor : inverse).toPrecision(6))
+  const shownText = shown.toLocaleString('en-IN', { maximumFractionDigits: 6 })
+  const result = formatArea(factor >= 1 ? sample * shown : sample / shown)
+  const sampleText = qualifiedUnit(page, formatArea(sample))
+  const to = unitName(page.toShort, 2)
+  const from = unitName(page.fromShort, 2)
+  out.push(
+    factor >= 1
+      ? `Worked example: ${sampleText} × ${shownText} = ${result} ${unitName(page.toShort, result)}. Going the other way, divide ${to} by ${shownText} to get back to ${from}.`
+      : `Worked example: ${sampleText} ÷ ${shownText} = ${result} ${unitName(page.toShort, result)}, because 1 ${page.toShort} = ${shownText} ${unitName(page.fromShort, shown)}. Going the other way, multiply ${to} by ${shownText} to get back to ${from}.`,
+  )
+
+  // House-plot sizes are meaningless in acres or hectares (0.03 acre), so those pages skip them.
+  const farmUnits = ['acre', 'hectare']
+  if (!farmUnits.includes(page.from) && !farmUnits.includes(page.to)) {
+    const sizes = PLOT_SIZES.map(([label, sqft]) => {
+      const parts = [page.from, page.to]
+        .filter((u) => u !== 'sqft')
+        .map((u) => {
+          const v = formatArea(convertLandArea(sqft, 'sqft', u))
+          return `${v} ${unitName(u === page.from ? page.fromShort : page.toShort, v)}`
+        })
+      return `a ${label} plot (${sqft.toLocaleString('en-IN')} sq ft) is ${parts.join(' or ')}`
+    })
+    out.push(
+      `Common house plots in these units: ${sizes.slice(0, -1).join(', ')} and ${sizes.at(-1)}. Built-up area on a plot is smaller once setbacks are left open, so use the plot figure for land price and stamp duty, not for construction cost.`,
+    )
+  } else {
+    // Farmland sizes instead: whole acres or hectares in the page's other unit.
+    const farmIsFrom = farmUnits.includes(page.from)
+    const farm = farmIsFrom ? page.from : page.to
+    const farmShort = farmIsFrom ? page.fromShort : page.toShort
+    const other = farmIsFrom ? page.to : page.from
+    const otherShort = farmIsFrom ? page.toShort : page.fromShort
+    const qualifier = farmIsFrom ? '' : page.fromQualifier ? ` (${page.fromQualifier})` : ''
+    const sizes = [1, 2.5, 5, 10].map((n) => {
+      const v = formatArea(convertLandArea(n, farm, other))
+      return `${n} ${unitName(farmShort, n)} is ${v} ${unitName(otherShort, v)}${qualifier}`
+    })
+    out.push(
+      `Farmland sizes in these units: ${sizes.slice(0, -1).join(', ')} and ${sizes.at(-1)}. Land records and sale deeds can round these, so use the exact area on the record for the price and stamp duty.`,
+    )
+  }
+
+  const regional = regionalRows(page)
+  if (regional) {
+    const unit = variantUnit(page)
+    const units = unitName(unit, 2)
+    if (regional.varies === 'from') {
+      const ownRaw = (regional.amount * LAND_UNITS[page.from].toSqft) / LAND_UNITS[page.to].toSqft
+      const own = regional.rows.find((r) => Math.abs(r.raw - ownRaw) < 1e-6 * ownRaw)
+      const others = own ? regional.rows.filter((r) => r !== own) : regional.rows
+      const sorted = [...others].sort((a, b) => a.raw - b.raw)
+      const lo = sorted[0]
+      const hi = sorted[sorted.length - 1]
+      const amountText = `${formatArea(regional.amount)} ${unitName(unit, regional.amount)}`
+      const toText = (v: string) => `${v} ${unitName(page.toShort, v)}`
+      out.push(
+        own && page.fromQualifier
+          ? `In ${page.fromQualifier}, ${amountText} is ${toText(own.value)}. Because a ${unit} is not the same size everywhere, the same ${amountText} would be ${toText(lo.value)} in ${lo.region} and ${toText(hi.value)} in ${hi.region}. The table of regional sizes shows each value, so read the size off your land record before you pay by the ${unit}.`
+          : `Because a ${unit} is not the same size everywhere, ${amountText} can mean anything from ${toText(lo.value)} in ${lo.region} to ${toText(hi.value)} in ${hi.region}. The table of regional sizes shows each value, so read the size off your land record before you pay by the ${unit}.`,
+      )
+    } else {
+      const sorted = [...regional.rows].sort((a, b) => a.raw - b.raw)
+      const lo = sorted[0]
+      const hi = sorted[sorted.length - 1]
+      out.push(
+        `Because a ${unit} is not the same size everywhere, the land in one UP ${unit} (${formatArea(regional.amount)} ${unitName(page.fromShort, regional.amount)}) would be recorded as ${hi.value} ${units} in ${hi.region} but ${lo.value} ${units} in ${lo.region}. Always check which ${unit} your khatauni, jamabandi or sale deed uses.`,
+      )
+    }
+  }
+
+  return out
 }
 
 function capitalize(s: string) {
