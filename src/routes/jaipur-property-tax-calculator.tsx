@@ -47,6 +47,10 @@ const SOURCES = [
 
 const FAQS: ReadonlyArray<FaqItem> = [
   {
+    q: 'What is UD tax in Jaipur?',
+    a: 'UD tax (urban development tax) is the annual property tax Jaipur Municipal Corporation charges on residential property. It is worked out from the assessable area and the DLC rate for your locality, not from market price or rent. Small plots and flats are exempt, and early payment or a woman owner earns a rebate.',
+  },
+  {
     q: 'How is property tax calculated in Jaipur?',
     a: 'Jaipur residential property tax is the urban development (UD) tax: assessable area in sq yd × residential DLC rate per sq yd ÷ 2000. For a plot or independent house the assessable area is the plot area; for a flat it is the built-up area.',
   },
@@ -72,7 +76,7 @@ export const Route = createFileRoute('/jaipur-property-tax-calculator')({
   component: JaipurPropertyTaxPage,
   head: () => ({
     meta: [
-      { title: 'Jaipur Property Tax Calculator (UD Tax) 2026 · Plotr Ai' },
+      { title: 'UD Tax Jaipur: Property Tax Calculator 2026 · Plotr Ai' },
       {
         name: 'description',
         content:
