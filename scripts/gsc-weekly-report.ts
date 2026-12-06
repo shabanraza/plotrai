@@ -9,7 +9,10 @@
  *
  * It then adds a "Google Analytics" section for the same two periods from the GA4 Data API:
  * totals, sessions by channel, top landing pages, top countries, and "UI/content candidates"
- * (pages with high Search Console impressions but weak GA engagement). If the GA call fails
+ * (pages with high Search Console impressions but weak GA engagement or suspect tagging). Landing
+ * pages are listed by name only when Search Console also reports the path (GA paths are
+ * visitor-controlled); the rest are grouped as "other". If the property returns no sessions for
+ * the period, the section is a single "fix tagging first" line. If the GA call fails
  * (no access, API disabled, …) the report still gets written with a
  * "Google Analytics: unavailable (…)" line and the script exits 0. Search Console failures
  * stay fatal.
@@ -41,11 +44,14 @@ import {
   landingPagesFromRows,
   parseRunReport,
   reportPeriods,
+  runReportBody,
   safeErrorMessage,
+  splitTrustedLandingPages,
   totalsFromRows,
   uiContentCandidates,
   type GaRow,
   type Period,
+  type RunReportQuery,
   type RunReportResponse,
 } from './gsc/ga-analysis.ts'
 
@@ -53,8 +59,10 @@ const GSC_SCOPE = 'https://www.googleapis.com/auth/webmasters.readonly'
 const GA_SCOPE = 'https://www.googleapis.com/auth/analytics.readonly'
 const GA_API = 'https://analyticsdata.googleapis.com/v1beta'
 const DEFAULT_GA_PROPERTY_ID = '542450117'
-/** Landing pages fetched for the GSC join; the report shows the top 15. */
-const GA_LANDING_PAGE_LIMIT = 1000
+/** Rows per runReport page for landing pages (the GSC join needs them all; the report shows 15). */
+const GA_PAGE_SIZE = 10000
+/** Safety cap on landing-page pagination */
+const GA_MAX_PAGES = 10
 const TOKEN_URL = 'https://oauth2.googleapis.com/token'
 const API = 'https://www.googleapis.com/webmasters/v3'
 /** Search Console data lags ~2–3 days; end the window where it is complete. */
@@ -166,24 +174,39 @@ async function fetchRows(token: string, site: string, start: string, end: string
 /** An error whose message is already safe to print and write into the report. */
 class GaError extends Error {}
 
-async function gaRunReport(
+async function gaRunReportPage(
   token: string,
   propertyId: string,
   period: Period,
-  body: { dimensions?: string[]; metrics: string[]; limit?: number },
-): Promise<GaRow[]> {
+  query: RunReportQuery,
+): Promise<RunReportResponse> {
   const res = await fetch(`${GA_API}/properties/${encodeURIComponent(propertyId)}:runReport`, {
     method: 'POST',
     headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
-    body: JSON.stringify({
-      dateRanges: [{ startDate: period.start, endDate: period.end }],
-      dimensions: (body.dimensions ?? []).map((name) => ({ name })),
-      metrics: body.metrics.map((name) => ({ name })),
-      ...(body.limit ? { limit: body.limit, orderBys: [{ metric: { metricName: 'sessions' }, desc: true }] } : {}),
-    }),
+    body: JSON.stringify(runReportBody(period, query)),
   })
   if (!res.ok) throw new GaError(safeErrorMessage(res.status, await res.text()))
-  return parseRunReport((await res.json()) as RunReportResponse)
+  return (await res.json()) as RunReportResponse
+}
+
+async function gaRunReport(token: string, propertyId: string, period: Period, query: RunReportQuery) {
+  return parseRunReport(await gaRunReportPage(token, propertyId, period, query))
+}
+
+/** Every row of a dimension report, paging with offset until rowCount (capped). */
+async function gaRunReportAll(token: string, propertyId: string, period: Period, query: Omit<RunReportQuery, 'limit' | 'offset'>) {
+  const rows: GaRow[] = []
+  for (let page = 0; page < GA_MAX_PAGES; page++) {
+    const res = await gaRunReportPage(token, propertyId, period, {
+      ...query,
+      limit: GA_PAGE_SIZE,
+      offset: page * GA_PAGE_SIZE,
+    })
+    const batch = parseRunReport(res)
+    rows.push(...batch)
+    if (batch.length < GA_PAGE_SIZE || rows.length >= (res.rowCount ?? 0)) break
+  }
+  return rows
 }
 
 /** The Google Analytics section, or an "unavailable" line. Never throws. */
@@ -196,8 +219,7 @@ async function gaSection(
   const propertyId = process.env.GA_PROPERTY_ID || DEFAULT_GA_PROPERTY_ID
   try {
     const token = await accessToken(account, GA_SCOPE)
-    const run = (period: Period, body: Parameters<typeof gaRunReport>[3]) =>
-      gaRunReport(token, propertyId, period, body)
+    const run = (period: Period, query: RunReportQuery) => gaRunReport(token, propertyId, period, query)
     const totalsBody = { metrics: ['activeUsers', 'newUsers', 'sessions', 'engagedSessions'] }
     const channelBody = { dimensions: ['sessionDefaultChannelGroup'], metrics: ['sessions'], limit: 50 }
     const [totalsNow, totalsBefore, channelsNow, channelsBefore, landing, countries] = await Promise.all([
@@ -205,21 +227,22 @@ async function gaSection(
       run(previous, totalsBody),
       run(current, channelBody),
       run(previous, channelBody),
-      run(current, {
+      gaRunReportAll(token, propertyId, current, {
         dimensions: ['landingPage'],
         metrics: ['sessions', 'engagementRate', 'userEngagementDuration'],
-        limit: GA_LANDING_PAGE_LIMIT,
       }),
       run(current, { dimensions: ['country'], metrics: ['sessions'], limit: 5 }),
     ])
     const landingPages = landingPagesFromRows(landing)
+    const { trusted, other } = splitTrustedLandingPages(landingPages, gscRows)
     return buildGaSection({
       propertyId,
       current,
       previous,
       totals: { current: totalsFromRows(totalsNow), previous: totalsFromRows(totalsBefore) },
       channels: compareByDimension(channelsNow, channelsBefore, 'sessionDefaultChannelGroup', 'sessions', 10),
-      landingPages,
+      landingPages: trusted,
+      otherLandingPages: other,
       candidates: uiContentCandidates(gscRows, landingPages),
       countries: countriesFromRows(countries, 5),
     })

@@ -34,8 +34,34 @@ export function reportPeriods(today: Date, lagDays: number, periodDays: number):
   }
 }
 
+export interface RunReportQuery {
+  dimensions?: string[]
+  metrics: string[]
+  /** When set, rows are ordered by sessions (descending) and paged with limit/offset */
+  limit?: number
+  offset?: number
+}
+
+/** The JSON body for POST properties/{id}:runReport, one date range. */
+export function runReportBody(period: Period, query: RunReportQuery) {
+  return {
+    dateRanges: [{ startDate: period.start, endDate: period.end }],
+    dimensions: (query.dimensions ?? []).map((name) => ({ name })),
+    metrics: query.metrics.map((name) => ({ name })),
+    ...(query.limit
+      ? {
+          limit: query.limit,
+          ...(query.offset ? { offset: query.offset } : {}),
+          orderBys: [{ metric: { metricName: 'sessions' }, desc: true }],
+        }
+      : {}),
+  }
+}
+
 /** The subset of the GA Data API v1beta runReport response we read. */
 export interface RunReportResponse {
+  /** Total rows matching the query, across all pages */
+  rowCount?: number
   dimensionHeaders?: Array<{ name: string }>
   metricHeaders?: Array<{ name: string }>
   rows?: Array<{
@@ -123,14 +149,27 @@ export function compareByDimension(
     .slice(0, limit)
 }
 
-/** Full URL, path or path + query string → a comparable path without query or trailing slash. */
+const UNRESERVED = /^[A-Za-z0-9\-._~]$/
+
+/**
+ * Full URL, path or path + query string → a comparable path: no query, fragment or trailing
+ * slash, a leading "//" collapsed (so it is never read as a host), and percent-encoding
+ * normalised per RFC 3986 (upper-case hex, unreserved characters decoded). GA placeholders such
+ * as "(not set)" are returned unchanged so they never match a real path.
+ */
 export function normalizePath(input: string): string {
+  if (input.startsWith('(')) return input
+  const raw = input.replace(/^\/{2,}/, '/')
   let path: string
   try {
-    path = new URL(input, 'https://placeholder.invalid').pathname
+    path = new URL(raw, 'https://placeholder.invalid').pathname
   } catch {
-    path = input.split(/[?#]/)[0]
+    path = raw.split(/[?#]/)[0]
   }
+  path = path.replace(/%([0-9a-fA-F]{2})/g, (_match, hex: string) => {
+    const char = String.fromCharCode(parseInt(hex, 16))
+    return UNRESERVED.test(char) ? char : `%${hex.toUpperCase()}`
+  })
   if (path.length > 1) path = path.replace(/\/+$/, '')
   return path || '/'
 }
@@ -161,6 +200,29 @@ export function landingPagesFromRows(rows: ReadonlyArray<GaRow>): GaLandingPage[
       }
     })
     .sort((a, b) => b.sessions - a.sessions)
+}
+
+/**
+ * GA landing page paths are visitor-controlled (anyone can request any URL), and an autonomous
+ * agent reads this report. Only paths Search Console also knows are shown by name; the rest are
+ * summed into one "other" row.
+ */
+export function splitTrustedLandingPages(
+  landingPages: ReadonlyArray<GaLandingPage>,
+  gscRows: ReadonlyArray<GscRow>,
+): { trusted: GaLandingPage[]; other: { pages: number; sessions: number } } {
+  const known = new Set(gscRows.map((r) => normalizePath(r.page)))
+  const trusted: GaLandingPage[] = []
+  const other = { pages: 0, sessions: 0 }
+  for (const page of landingPages) {
+    if (known.has(normalizePath(page.path))) {
+      trusted.push(page)
+    } else {
+      other.pages += 1
+      other.sessions += page.sessions
+    }
+  }
+  return { trusted, other }
 }
 
 export interface GaCountry {
@@ -194,6 +256,8 @@ export interface CandidateOptions {
   minSessions?: number
   /** Search clicks that should have produced GA sessions */
   minClicksForMissing?: number
+  /** Below this ratio of GA landing sessions to search clicks, tagging is suspect */
+  minSessionsPerClick?: number
   /** Below this engagement rate (0–1) a page is flagged */
   maxEngagementRate?: number
   /** Below this average engagement time per session a page is flagged */
@@ -225,6 +289,7 @@ export function uiContentCandidates(
     minImpressions = 100,
     minSessions = 5,
     minClicksForMissing = 5,
+    minSessionsPerClick = 0.3,
     maxEngagementRate = 0.45,
     minEngagementSeconds = 15,
     limit = 10,
@@ -252,24 +317,26 @@ export function uiContentCandidates(
   const candidates: Array<UiContentCandidate & { score: number }> = []
   for (const [path, s] of search) {
     if (s.impressions < minImpressions) continue
-    const g = ga.get(path)
-    if (!g || g.sessions === 0) {
-      if (s.clicks < minClicksForMissing) continue
+    const g = ga.get(path) ?? { sessions: 0, engaged: 0, seconds: 0 }
+    const engagementRate = g.sessions ? g.engaged / g.sessions : 0
+    const avgEngagementSeconds = g.sessions ? g.seconds / g.sessions : 0
+    // Tagging check first, so pages with a handful of sessions are not dropped by minSessions
+    if (s.clicks >= minClicksForMissing && g.sessions / s.clicks < minSessionsPerClick) {
       candidates.push({
         path,
         impressions: s.impressions,
         clicks: s.clicks,
-        sessions: 0,
-        engagementRate: 0,
-        avgEngagementSeconds: 0,
-        reason: `${s.clicks} search clicks but no GA landing sessions (check tagging, redirects or consent)`,
+        sessions: g.sessions,
+        engagementRate,
+        avgEngagementSeconds,
+        reason: g.sessions
+          ? `${s.clicks} search clicks but only ${g.sessions} GA landing sessions (partial tracking? check tagging, redirects or consent)`
+          : `${s.clicks} search clicks but no GA landing sessions (check tagging, redirects or consent)`,
         score: s.impressions,
       })
       continue
     }
     if (g.sessions < minSessions) continue
-    const engagementRate = g.engaged / g.sessions
-    const avgEngagementSeconds = g.seconds / g.sessions
     const problems: string[] = []
     if (engagementRate < maxEngagementRate) problems.push(`engagement rate ${pct(engagementRate)}`)
     if (avgEngagementSeconds < minEngagementSeconds) {
@@ -334,8 +401,10 @@ export interface GaReportData {
   previous: Period
   totals: { current: GaTotals; previous: GaTotals }
   channels: DimensionChange[]
-  /** Sorted by sessions; the section shows the first 15 */
+  /** Trusted (Search Console-known) landing pages sorted by sessions; the section shows 15 */
   landingPages: GaLandingPage[]
+  /** Landing pages left out because Search Console doesn't know their path */
+  otherLandingPages: { pages: number; sessions: number }
   candidates: UiContentCandidate[]
   countries: GaCountry[]
 }
@@ -344,8 +413,17 @@ function signed(n: number) {
   return n > 0 ? `+${n}` : String(n)
 }
 
+/**
+ * GA dimension values are untrusted text that ends up in Markdown an agent reads: no pipes (they
+ * break the table), no backticks (they break code spans), no control or bidi-override characters
+ * (they can hide or reorder text, or start a new line).
+ */
 function cell(text: string) {
-  return text.replace(/\|/g, '/')
+  return text
+    .replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2066-\u2069\ufeff]/g, '')
+    .replace(/\|/g, '/')
+    .replace(/`/g, "'")
+    .slice(0, 200)
 }
 
 function table(header: string, rows: string[]) {
@@ -356,9 +434,18 @@ function table(header: string, rows: string[]) {
 /** The "Google Analytics" section appended to the weekly Markdown report. */
 export function buildGaSection(data: GaReportData): string {
   const { current: c, previous: p } = data.totals
+  const range = (period: Period) => `${period.start} to ${period.end}`
+  if (c.sessions === 0) {
+    const line =
+      p.sessions > 0
+        ? `Google Analytics: property ${data.propertyId} returned no data for ${range(data.current)}, after ${p.sessions} sessions in ${range(data.previous)}. Tracking broke; fix tagging before acting on GA metrics.`
+        : `Google Analytics: property ${data.propertyId} returned no data for ${range(data.current)}. The GA tag is probably not firing site-wide; fix tagging before acting on GA metrics.`
+    return `\n## Google Analytics\n\n${line}\n`
+  }
   const countRow = (label: string, key: keyof GaTotals) =>
     `| ${label} | ${c[key]} | ${p[key]} | ${signed(c[key] - p[key])} |`
-  const rateDelta = (c.engagementRate - p.engagementRate) * 100
+  // Round first (to 0.1 pt) and turn -0 into 0, so it never prints "-0.0 pts"
+  const rateDelta = Math.round((c.engagementRate - p.engagementRate) * 1000) / 10 || 0
   const rateChange = `${rateDelta > 0 ? '+' : ''}${rateDelta.toFixed(1)} pts`
 
   return `
@@ -386,10 +473,17 @@ ${table(
 
 ${table(
   '| Landing page | Sessions | Engagement rate | Avg engagement / session |\n|---|---:|---:|---:|',
-  data.landingPages
-    .slice(0, 15)
-    .map((lp) => `| \`${cell(lp.path)}\` | ${lp.sessions} | ${pct(lp.engagementRate)} | ${formatDuration(lp.avgEngagementSeconds)} |`),
+  [
+    ...data.landingPages
+      .slice(0, 15)
+      .map((lp) => `| \`${cell(lp.path)}\` | ${lp.sessions} | ${pct(lp.engagementRate)} | ${formatDuration(lp.avgEngagementSeconds)} |`),
+    ...(data.otherLandingPages.pages
+      ? [`| other (${data.otherLandingPages.sessions} sessions) | ${data.otherLandingPages.sessions} | | |`]
+      : []),
+  ],
 )}
+Only paths Search Console also reports are listed by name.
+
 ### UI/content candidates
 
 High Search Console impressions, weak GA engagement. Look at these pages for UI or content fixes.

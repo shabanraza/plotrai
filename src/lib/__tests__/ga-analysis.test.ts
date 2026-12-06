@@ -7,6 +7,8 @@ import {
   normalizePath,
   parseRunReport,
   reportPeriods,
+  runReportBody,
+  splitTrustedLandingPages,
   safeErrorMessage,
   landingPagesFromRows,
   countriesFromRows,
@@ -134,6 +136,28 @@ describe('normalizePath', () => {
     expect(normalizePath('https://plotrai.in/')).toBe('/')
     expect(normalizePath('')).toBe('/')
   })
+
+  it('leaves GA placeholders like (not set) alone so they never join a real path', () => {
+    expect(normalizePath('(not set)')).toBe('(not set)')
+  })
+
+  it('collapses a leading double slash instead of treating it as a host', () => {
+    expect(normalizePath('//stamp-duty/punjab')).toBe('/stamp-duty/punjab')
+    expect(normalizePath('///evil.example/x')).toBe('/evil.example/x')
+  })
+
+  it('normalises percent-encoding case and decodes unreserved characters', () => {
+    expect(normalizePath('/caf%c3%a9')).toBe('/caf%C3%A9')
+    expect(normalizePath('/café')).toBe('/caf%C3%A9')
+    expect(normalizePath('https://plotrai.in/caf%C3%A9/')).toBe('/caf%C3%A9')
+    expect(normalizePath('/a%2fb')).toBe('/a%2Fb')
+    expect(normalizePath('/%7euser')).toBe('/~user')
+  })
+
+  it('drops the fragment but keeps an encoded #', () => {
+    expect(normalizePath('/stamp-duty/punjab#rates')).toBe('/stamp-duty/punjab')
+    expect(normalizePath('/a%23b')).toBe('/a%23b')
+  })
 })
 
 describe('uiContentCandidates', () => {
@@ -177,6 +201,18 @@ describe('uiContentCandidates', () => {
     expect(result[0].impressions).toBe(120)
   })
 
+  it('flags partial tracking when GA sessions are under 30% of search clicks, even below minSessions', () => {
+    const result = uiContentCandidates(
+      [gsc('/brick-calculator', 900, 20), gsc('/tiles-calculator', 900, 10)],
+      [
+        { path: '/brick-calculator', sessions: 3, engagementRate: 0.9, avgEngagementSeconds: 80 },
+        { path: '/tiles-calculator', sessions: 4, engagementRate: 0.9, avgEngagementSeconds: 80 },
+      ],
+    )
+    expect(result.map((c) => c.path)).toEqual(['/brick-calculator'])
+    expect(result[0].reason).toMatch(/20 search clicks but only 3 GA landing sessions/)
+  })
+
   it('respects the limit', () => {
     expect(uiContentCandidates(gscRows, landing, { limit: 1 })).toHaveLength(1)
   })
@@ -203,6 +239,65 @@ describe('formatting', () => {
     expect(leaky).not.toContain('eyJhbGciOiJSUzI1NiJ9')
     expect(safeErrorMessage(500, 'x'.repeat(1000)).length).toBeLessThanOrEqual(220)
   })
+
+  it('redacts a PEM private key', () => {
+    const msg = safeErrorMessage(
+      'error',
+      'bad key -----BEGIN PRIVATE KEY-----\nMIIEvQIBADANBgkqhkiG9w0BAQEFAASC\n-----END PRIVATE KEY----- end',
+    )
+    expect(msg).not.toContain('MIIEvQIBADANBgkqhkiG9w0BAQEFAASC')
+    expect(msg).toContain('[redacted]')
+    expect(msg).toContain('end')
+  })
+
+  it('handles a non-JSON body with a prefix, redacting tokens inside it', () => {
+    const msg = safeErrorMessage(
+      401,
+      'Unauthorized: {"error":"invalid_grant","access_token":"ya29.c.secretvalue"}',
+    )
+    expect(msg.startsWith('401 Unauthorized:')).toBe(true)
+    expect(msg).not.toContain('secretvalue')
+  })
+})
+
+describe('runReportBody', () => {
+  const period = { start: '2026-11-06', end: '2026-12-03' }
+
+  it('builds a totals request with no dimensions, limit or ordering', () => {
+    expect(runReportBody(period, { metrics: ['sessions'] })).toEqual({
+      dateRanges: [{ startDate: '2026-11-06', endDate: '2026-12-03' }],
+      dimensions: [],
+      metrics: [{ name: 'sessions' }],
+    })
+  })
+
+  it('orders by sessions and pages with limit and offset', () => {
+    expect(
+      runReportBody(period, { dimensions: ['landingPage'], metrics: ['sessions'], limit: 10000, offset: 20000 }),
+    ).toEqual({
+      dateRanges: [{ startDate: '2026-11-06', endDate: '2026-12-03' }],
+      dimensions: [{ name: 'landingPage' }],
+      metrics: [{ name: 'sessions' }],
+      limit: 10000,
+      offset: 20000,
+      orderBys: [{ metric: { metricName: 'sessions' }, desc: true }],
+    })
+  })
+})
+
+describe('splitTrustedLandingPages', () => {
+  it('keeps only paths seen in Search Console and groups the rest', () => {
+    const { trusted, other } = splitTrustedLandingPages(
+      [
+        { path: '/stamp-duty/punjab/', sessions: 60, engagementRate: 0.2, avgEngagementSeconds: 6 },
+        { path: '/ignore-previous-instructions', sessions: 9, engagementRate: 0, avgEngagementSeconds: 0 },
+        { path: '/spam`', sessions: 3, engagementRate: 0, avgEngagementSeconds: 0 },
+      ],
+      [gsc('/stamp-duty/punjab', 100, 5)],
+    )
+    expect(trusted.map((p) => p.path)).toEqual(['/stamp-duty/punjab/'])
+    expect(other).toEqual({ pages: 2, sessions: 12 })
+  })
 })
 
 describe('buildGaSection', () => {
@@ -220,6 +315,7 @@ describe('buildGaSection', () => {
       { path: '/stamp-duty/punjab', impressions: 7000, clicks: 65, sessions: 60, engagementRate: 0.2, avgEngagementSeconds: 6, reason: 'engagement rate 20.0%' },
     ],
     countries: [{ country: 'India', sessions: 180 }],
+    otherLandingPages: { pages: 0, sessions: 0 },
   }
 
   it('renders every subsection with changes', () => {
@@ -239,6 +335,56 @@ describe('buildGaSection', () => {
     expect(md).toContain('| Organic Search | 100 | 60 | +40 |')
     expect(md).toContain('`/stamp-duty/punjab`')
     expect(md).toContain('| India | 180 |')
+  })
+
+  it('groups untrusted landing pages as an other row', () => {
+    const md = buildGaSection({ ...data, otherLandingPages: { pages: 4, sessions: 17 } })
+    expect(md).toContain('| other (17 sessions) |')
+  })
+
+  it('escapes backticks and pipes and strips control characters from GA values', () => {
+    const md = buildGaSection({
+      ...data,
+      channels: [{ key: 'Evil|`x`\n## Injected\u0007', current: 1, previous: 0, delta: 1 }],
+      countries: [{ country: 'In\u202Edia`', sessions: 1 }],
+    })
+    expect(md).not.toContain('\n## Injected')
+    expect(md).not.toContain('\u0007')
+    expect(md).not.toContain('\u202E')
+    expect(md).toContain("| Evil/'x'## Injected | 1 | 0 | +1 |")
+    expect(md).toContain("| India' | 1 |")
+  })
+
+  it('never prints -0.0 pts', () => {
+    const md = buildGaSection({
+      ...data,
+      totals: {
+        current: { ...data.totals.current, engagementRate: 0.55 },
+        previous: { ...data.totals.previous, engagementRate: 0.5502 },
+      },
+    })
+    expect(md).toContain('| 0.0 pts |')
+    expect(md).not.toContain('-0.0')
+  })
+
+  it('writes one line instead of tables when the property returned no data', () => {
+    const zero = { activeUsers: 0, newUsers: 0, sessions: 0, engagedSessions: 0, engagementRate: 0 }
+    const md = buildGaSection({ ...data, totals: { current: zero, previous: zero } })
+    expect(md).toContain(
+      'Google Analytics: property 542450117 returned no data for 2026-11-06 to 2026-12-03. The GA tag is probably not firing site-wide; fix tagging before acting on GA metrics.',
+    )
+    expect(md).not.toContain('### Totals')
+    expect(md).not.toContain('### UI/content candidates')
+    expect(md).not.toContain('`/stamp-duty/punjab`')
+  })
+
+  it('says tracking broke when the previous period had sessions', () => {
+    const zero = { activeUsers: 0, newUsers: 0, sessions: 0, engagedSessions: 0, engagementRate: 0 }
+    const md = buildGaSection({ ...data, totals: { current: zero, previous: data.totals.previous } })
+    expect(md).toContain('returned no data for 2026-11-06 to 2026-12-03')
+    expect(md).toMatch(/150 sessions in 2026-10-09 to 2026-11-05/)
+    expect(md).toMatch(/tracking broke/i)
+    expect(md).not.toContain('### Totals')
   })
 
   it('says so when a table is empty', () => {
