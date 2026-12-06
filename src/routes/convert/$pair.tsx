@@ -99,6 +99,7 @@ function UnitPairPage() {
       title={name}
       tagline={page.intro}
       variant="single-column"
+      showAd
       footnote={`Reviewed ${LAND_UNIT_PAGES_LAST_REVIEWED}. ${page.basisNote} For registration and legal documents, use the area stated on your sale deed or land record.`}
     >
       <div className="flex flex-col gap-14">

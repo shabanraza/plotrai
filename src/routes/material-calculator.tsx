@@ -173,6 +173,7 @@ function MaterialCalculatorPage() {
       title="Construction material calculator"
       tagline="Calculate cement, bricks, steel, sand, and aggregate needed for any construction element. Fresh Indian market rates — editable per project."
       variant="single-column"
+      showAd
     >
       {rows.length > 0 && (
         <ResultBar

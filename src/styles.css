@@ -340,3 +340,9 @@
     page-break-inside: avoid;
   }
 }
+
+/* AdSense marks a unit it couldn't fill with data-ad-status="unfilled"; hide the whole slot
+   (label and reserved space) instead of leaving an empty labelled box. */
+.ad-slot:has(ins.adsbygoogle[data-ad-status='unfilled']) {
+  display: none;
+}

@@ -7,6 +7,7 @@ import {
   headingId,
 } from '#/components/blog/article-contents'
 import { ReadingProgress } from '#/components/blog/reading-progress'
+import { AdSlot } from '#/components/ads/ad-slot'
 import { CalloutLink } from '#/components/tools/next-step-card'
 import { sourceKind } from '#/components/tools/tool-sources'
 import {
@@ -41,6 +42,7 @@ import {
   getToolLinkItem,
   getTopicHubLinkItem,
 } from '#/data/blog-content'
+import { AD_SLOTS, inContentAdIndex } from '#/lib/adsense'
 import { breadcrumbForPath } from '#/data/site-map'
 import { track } from '#/lib/track'
 import {
@@ -137,6 +139,7 @@ function BlogArticlePage() {
   const tool = firstTool ? getToolLinkItem(firstTool) : null
   const next = readNext ? getArticleLinkItem(readNext) : null
   const hub = getTopicHubLinkItem(article.topicHubPath)
+  const inContentAdAfter = inContentAdIndex(article.sections.length)
   const moreLinks = [
     ...otherTools.map(getToolLinkItem),
     ...otherArticles.map(getArticleLinkItem),
@@ -269,6 +272,10 @@ function BlogArticlePage() {
                     }
                   />
                 )}
+
+                {/* One in-content unit after the 3rd section (the 2nd in three-section articles), so a
+                    full section always separates it from the calculator link and the FAQ */}
+                {index === inContentAdAfter && <AdSlot slot={AD_SLOTS.articleInContent} />}
               </Fragment>
             ))}
           </div>
@@ -369,12 +376,16 @@ function BlogArticlePage() {
           )}
         </article>
 
-        {/* Right rail, desktop only. The space under the contents is reserved for a display ad
-            once AdSense is approved; nothing renders there until then. */}
-        <aside className="hidden lg:block">
-          <div className="sticky top-20 flex flex-col gap-8">
-            <ArticleContents items={contents} />
+        {/* Right rail, desktop only. Only the contents are sticky, inside their own wrapper that ends
+            above the ad, so the contents can never slide over it. The display ad sits in its own
+            block at the foot of the rail (renders nothing until AdSense and its slot ID are set). */}
+        <aside className="hidden lg:flex lg:flex-col lg:gap-8">
+          <div className="flex-1">
+            <div className="sticky top-20">
+              <ArticleContents items={contents} />
+            </div>
           </div>
+          <AdSlot slot={AD_SLOTS.articleRail} variant="rail" />
         </aside>
       </div>
     </main>

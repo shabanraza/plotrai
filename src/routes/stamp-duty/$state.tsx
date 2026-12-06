@@ -102,6 +102,7 @@ function StateStampDutyPage() {
       title={`${content.displayName} stamp duty calculator 2026`}
       tagline={`Stamp duty + registration rates for ${content.displayName}, with male, female, and joint buyer breakdowns. Updated ${STAMP_DUTY_LAST_UPDATED}.`}
       variant="single-column"
+      showAd
       footnote={
         content.rateSources
           ? `Rates checked ${STAMP_DUTY_LAST_UPDATED} against the published sources listed on this page; ${content.displayName} does not publish a rate table online. Always cross-check with the local sub-registrar office before legal documents.`
