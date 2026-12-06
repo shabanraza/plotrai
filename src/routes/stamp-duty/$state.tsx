@@ -41,8 +41,8 @@ export const Route = createFileRoute('/stamp-duty/$state')({
     const faqs = buildStateFaqs(content)
     const r = entry.default
 
-    const title = `${content.displayName} Stamp Duty Calculator 2026 — ${r.male}% Male / ${r.female}% Female · Plotr Ai`
-    const description = `${content.displayName} stamp duty rates 2026: ${r.male}% for male buyers, ${r.female}% for female buyers, ${r.registration}% registration. Free calculator with city-wise breakdown for ${content.displayName}.`
+    const title = `Stamp Duty in ${content.displayName} 2026: ${r.male}% + ${r.registration}% Registration · Plotr Ai`
+    const description = `Stamp duty and registration charges in ${content.displayName} 2026: ${r.male}% for male buyers, ${r.female}% for female buyers, plus ${r.registration}% registration. Free calculator with city-wise breakdown.`
 
     const ogImage = `https://plotrai.in/og/stamp-duty-${content.slug}.png`
 
