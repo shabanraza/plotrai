@@ -12,7 +12,9 @@ import Header from '../components/Header'
 import { Toaster } from '../components/ui/sonner'
 import { ChatPanel } from '../components/ai-chat/chat-panel'
 import { organizationLd, websiteLd } from '#/lib/seo'
-import { ADSENSE_CLIENT, adsenseScriptSrc } from '#/lib/adsense'
+import { ADSENSE_CLIENT } from '#/lib/adsense'
+import { gtagBootstrapScript } from '#/lib/consent'
+import { AdsenseLoader } from '../components/ads/adsense-loader'
 
 import PostHogProvider from '../integrations/posthog/provider'
 
@@ -68,24 +70,24 @@ export const Route = createRootRouteWithContext<MyRouterContext>()({
   shellComponent: RootDocument,
 })
 
-const GA_SCRIPT = import.meta.env.VITE_GA_MEASUREMENT_ID
-  ? `window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments)}gtag('js',new Date());gtag('config','${import.meta.env.VITE_GA_MEASUREMENT_ID}',{send_page_view:false});`
-  : ''
+// dataLayer/gtag plus Consent Mode v2 defaults (denied in the EEA, UK and Switzerland until the
+// Google consent message updates them), then GA config. Needed whenever GA or AdSense is on.
+const GA_SCRIPT =
+  import.meta.env.VITE_GA_MEASUREMENT_ID || ADSENSE_CLIENT
+    ? gtagBootstrapScript(import.meta.env.VITE_GA_MEASUREMENT_ID)
+    : ''
 
 function RootDocument({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en" suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
+        {GA_SCRIPT && <script dangerouslySetInnerHTML={{ __html: GA_SCRIPT }} />}
         {import.meta.env.VITE_GA_MEASUREMENT_ID && (
           <script
             async
             src={`https://www.googletagmanager.com/gtag/js?id=${import.meta.env.VITE_GA_MEASUREMENT_ID}`}
           />
-        )}
-        {GA_SCRIPT && <script dangerouslySetInnerHTML={{ __html: GA_SCRIPT }} />}
-        {ADSENSE_CLIENT && (
-          <script async src={adsenseScriptSrc(ADSENSE_CLIENT)} crossOrigin="anonymous" />
         )}
         <HeadContent />
       </head>
@@ -93,6 +95,8 @@ function RootDocument({ children }: { children: React.ReactNode }) {
         <PostHogProvider>
           <Header />
           <GoogleAnalyticsPageviews />
+          {/* AdSense loader, injected after hydration and only on pages allowed to carry ads */}
+          <AdsenseLoader />
           <div className="flex-1">{children}</div>
           <Footer />
           <ChatPanel />

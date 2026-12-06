@@ -31,6 +31,55 @@ export function adsTxtBody(client: string | undefined | null): string | null {
   return line ? `${line}\n` : null
 }
 
+/** The /ads.txt response: the seller line when configured, otherwise a plain 404. */
+export function adsTxtResponse(client: string | undefined | null): Response {
+  const body = adsTxtBody(client)
+  if (!body) {
+    return new Response('Not found\n', {
+      status: 404,
+      headers: { 'content-type': 'text/plain; charset=utf-8' },
+    })
+  }
+  return new Response(body, {
+    status: 200,
+    headers: {
+      'content-type': 'text/plain; charset=utf-8',
+      'cache-control': 'public, max-age=3600, s-maxage=86400',
+    },
+  })
+}
+
+/**
+ * Pages that never load AdSense (so Auto ads can't place anything there): legal pages, contact,
+ * and about (too little content of its own). Not-found and error pages are excluded separately by
+ * route status in AdsenseLoader. Belt and braces: exclude these in AdSense → Auto ads → page
+ * exclusions too.
+ */
+export const ADS_EXCLUDED_PATHS = [
+  '/privacy-policy',
+  '/terms',
+  '/disclaimer',
+  '/contact',
+  '/about',
+] as const
+
+export function isAdsAllowedPath(pathname: string): boolean {
+  const path = pathname.length > 1 ? pathname.replace(/\/+$/, '') : pathname
+  return !(ADS_EXCLUDED_PATHS as ReadonlyArray<string>).includes(path)
+}
+
+/**
+ * Index of the article section after which the in-content ad goes: after the 3rd section, or the
+ * 2nd in three-section articles, so a full section always separates it from the calculator link
+ * (after section 1) and the FAQ. -1 means no in-content ad.
+ */
+export function inContentAdIndex(sectionCount: number): number {
+  return sectionCount >= 3 ? Math.min(2, sectionCount - 2) : -1
+}
+
+/** id of the injected loader <script>, used to load it once and to check it's on the page. */
+export const ADSENSE_LOADER_ID = 'adsbygoogle-loader'
+
 export function adsenseScriptSrc(client: string): string {
   return `https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${client}`
 }

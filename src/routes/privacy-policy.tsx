@@ -74,7 +74,7 @@ function PrivacyPolicyPage() {
       footnote={`Last updated ${LAST_UPDATED}. We update this page whenever our analytics, advertising or data-processing tools change.`}
     >
       <div className="flex flex-col gap-8">
-        <ToolSection label="Who we are" rule={false}>
+        <ToolSection label="Who we are">
           <Body>
             This policy covers plotrai.in (“Plotr Ai”, “we”, “us”), a free set of property and
             home-building calculators for India. To ask about your data, use the{' '}
@@ -90,7 +90,9 @@ function PrivacyPolicyPage() {
           </Body>
           <List
             items={[
-              'Early lists and render credits: if you join an early list (for example, for client quotes on the construction cost or material calculator) or sign up for free AI render credits, we store the email or mobile number you give, your answers to the short questions, the page you signed up from, and a one-way hash of your IP address to stop spam and enforce free limits.',
+              'Early lists and render credits: if you join an early list (for example, for client quotes on the construction cost or material calculator) or sign up for free AI render credits, we store the email or mobile number you give, your answers to the short questions, the page you signed up from, and a one-way hash of your IP address to stop spam.',
+              'Anonymous AI renders: if you use an AI render tool without signing up, we store a one-way hash of your IP address and how many renders it used that day, only to enforce the free daily limit. We never store the IP address itself.',
+              'Usage events: when you use a tool (for example, run a calculation, open the chat or download a quote), we record the event name, the page, a few non-personal details about the action and sometimes a number such as a count or amount, in Cloudflare Workers Analytics Engine. These events contain no names, email addresses, phone numbers or IP addresses.',
               'Image and AI features: files you upload and prompts you type are sent to our AI providers only to produce the result you asked for. Please avoid uploading documents that contain personal details.',
               'Usage data: our analytics and advertising partners receive information such as pages viewed, device and browser type, approximate location, referring site and an online identifier (a cookie or device ID).',
               'Technical logs: our hosting provider, Cloudflare, processes IP addresses and request details to deliver the site and protect it from abuse.',
@@ -198,17 +200,19 @@ function PrivacyPolicyPage() {
 
         <ToolSection label="Consent and withdrawing it">
           <Body>
-            Visitors in the European Economic Area, the UK and Switzerland are asked for consent
-            through a Google-certified consent message before cookies are used for personalised ads.
-            Elsewhere, including India, we rely on your consent when you use the site with cookies
-            enabled, and you can use the opt-outs above at any time.
+            Where required by law, visitors in the European Economic Area, the UK and Switzerland
+            are asked for consent through a Google-certified consent message. Until they choose,
+            Google Analytics and Google ads run with advertising and analytics cookies switched off
+            for those visitors.
           </Body>
           <Body>
-            You can withdraw consent whenever you like: use the privacy settings link in the consent
-            message (where shown), change your Google Ads Settings, or clear and block cookies for
-            plotrai.in in your browser. To withdraw consent for an early list or render credits, ask
-            us through the <InternalLink to="/contact">contact page</InternalLink> and we’ll delete
-            your details. Withdrawing consent doesn’t affect processing that happened before.
+            Wherever you are, you can manage or withdraw consent at any time: use your browser’s
+            cookie controls to block or delete cookies for plotrai.in, turn off personalised ads in
+            Google Ads Settings, or use the opt-out links above. Where a consent message is shown,
+            its privacy settings link lets you change your choice. To withdraw consent for an early
+            list or render credits, or to raise a grievance, contact us through the{' '}
+            <InternalLink to="/contact">contact page</InternalLink> and we’ll delete your details.
+            Withdrawing consent doesn’t affect processing that happened before.
           </Body>
         </ToolSection>
 
@@ -216,11 +220,16 @@ function PrivacyPolicyPage() {
           <Body>We share data only with the service providers that run the site:</Body>
           <List
             items={[
-              'Cloudflare, for hosting, our database and security.',
-              'Google, for analytics (Google Analytics) and advertising (Google AdSense).',
-              'AI providers (OpenRouter and Cloudflare Workers AI), to process uploads, prompts and chat messages you send to AI features.',
+              'Cloudflare, for hosting, our database, security and usage events (Workers Analytics Engine).',
+              'Google, for analytics (Google Analytics) and advertising (Google AdSense). Our fonts also load from Google Fonts, which receives your IP address and browser details when it serves them.',
+              'Anthropic, to analyse floor plans you upload to the Vastu checker.',
+              'OpenRouter and Cloudflare Workers AI, to process images, prompts and chat messages you send to the AI render tools and the chat assistant.',
             ]}
           />
+          <Body>
+            Product analytics (PostHog) is not currently enabled. If we enable it, we will update
+            this policy first.
+          </Body>
           <Body>
             We may also disclose data if the law requires it. These providers may process data
             outside India.
@@ -275,12 +284,12 @@ function PrivacyPolicyPage() {
 }
 
 function Body({ children }: { children: React.ReactNode }) {
-  return <p className="text-sm leading-relaxed text-[var(--muted-foreground)]">{children}</p>
+  return <p className="text-sm leading-relaxed text-[var(--foreground)]/80">{children}</p>
 }
 
 function List({ items }: { items: ReadonlyArray<React.ReactNode> }) {
   return (
-    <ul className="flex list-disc flex-col gap-2 pl-5 text-sm leading-relaxed text-[var(--muted-foreground)]">
+    <ul className="flex list-disc flex-col gap-2 pl-5 text-sm leading-relaxed text-[var(--foreground)]/80">
       {items.map((item, i) => (
         <li key={i}>{item}</li>
       ))}

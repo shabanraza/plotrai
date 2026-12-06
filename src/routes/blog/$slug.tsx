@@ -42,7 +42,7 @@ import {
   getToolLinkItem,
   getTopicHubLinkItem,
 } from '#/data/blog-content'
-import { AD_SLOTS } from '#/lib/adsense'
+import { AD_SLOTS, inContentAdIndex } from '#/lib/adsense'
 import { breadcrumbForPath } from '#/data/site-map'
 import { track } from '#/lib/track'
 import {
@@ -139,8 +139,7 @@ function BlogArticlePage() {
   const tool = firstTool ? getToolLinkItem(firstTool) : null
   const next = readNext ? getArticleLinkItem(readNext) : null
   const hub = getTopicHubLinkItem(article.topicHubPath)
-  // -1 (no in-content ad) for articles with fewer than three sections
-  const inContentAdAfter = article.sections.length >= 3 ? Math.min(2, article.sections.length - 2) : -1
+  const inContentAdAfter = inContentAdIndex(article.sections.length)
   const moreLinks = [
     ...otherTools.map(getToolLinkItem),
     ...otherArticles.map(getArticleLinkItem),
@@ -377,13 +376,16 @@ function BlogArticlePage() {
           )}
         </article>
 
-        {/* Right rail, desktop only: contents, then one display ad under them (renders nothing
-            until AdSense and its slot ID are configured). */}
-        <aside className="hidden lg:block">
-          <div className="sticky top-20 flex flex-col gap-8">
-            <ArticleContents items={contents} />
-            <AdSlot slot={AD_SLOTS.articleRail} variant="rail" />
+        {/* Right rail, desktop only. Only the contents are sticky, inside their own wrapper that ends
+            above the ad, so the contents can never slide over it. The display ad sits in its own
+            block at the foot of the rail (renders nothing until AdSense and its slot ID are set). */}
+        <aside className="hidden lg:flex lg:flex-col lg:gap-8">
+          <div className="flex-1">
+            <div className="sticky top-20">
+              <ArticleContents items={contents} />
+            </div>
           </div>
+          <AdSlot slot={AD_SLOTS.articleRail} variant="rail" />
         </aside>
       </div>
     </main>

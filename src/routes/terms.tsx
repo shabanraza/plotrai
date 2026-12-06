@@ -30,8 +30,8 @@ function TermsPage() {
       footnote="Last updated 6 December 2026."
     >
       <div className="flex flex-col gap-8">
-        <ToolSection number="01" label="Use of tools" rule={false}>
-          <p className="text-sm leading-relaxed text-[var(--muted-foreground)]">
+        <ToolSection label="Use of tools">
+          <p className="text-sm leading-relaxed text-[var(--foreground)]/80">
             Plotr Ai tools are provided for planning and educational use. You
             may use the calculators for personal property budgeting,
             construction planning, and comparison work, but the outputs are not
@@ -39,8 +39,8 @@ function TermsPage() {
           </p>
         </ToolSection>
 
-        <ToolSection number="02" label="No warranty">
-          <p className="text-sm leading-relaxed text-[var(--muted-foreground)]">
+        <ToolSection label="No warranty">
+          <p className="text-sm leading-relaxed text-[var(--foreground)]/80">
             Rates, tax rules, municipal formulas, and construction costs can
             change. We try to keep sources current, but we do not guarantee that
             any estimate is complete, legally binding, or accepted by an
@@ -48,8 +48,8 @@ function TermsPage() {
           </p>
         </ToolSection>
 
-        <ToolSection number="03" label="Responsible use">
-          <p className="text-sm leading-relaxed text-[var(--muted-foreground)]">
+        <ToolSection label="Responsible use">
+          <p className="text-sm leading-relaxed text-[var(--foreground)]/80">
             Do not upload files you do not have rights to use. Do not rely on
             Plotr Ai as the only source for legal, tax, design, safety,
             structural, or municipal decisions.
@@ -57,9 +57,9 @@ function TermsPage() {
         </ToolSection>
 
         <ToolSection label="Third-party advertising">
-          <p className="text-sm leading-relaxed text-[var(--muted-foreground)]">
+          <p className="text-sm leading-relaxed text-[var(--foreground)]/80">
             Plotr Ai is free to use and shows ads served by Google AdSense and
-            its partners. Ads are labelled “Advertisement”. We don’t choose
+            its partners. Ads are marked as ads. We don’t choose
             individual ads and don’t endorse the advertisers, products, or
             services shown. Any dealings you have with an advertiser are
             between you and that advertiser. How ads use cookies is explained
@@ -68,7 +68,7 @@ function TermsPage() {
         </ToolSection>
 
         <ToolSection label="Third-party websites">
-          <p className="text-sm leading-relaxed text-[var(--muted-foreground)]">
+          <p className="text-sm leading-relaxed text-[var(--foreground)]/80">
             Ads, source links, and partner links can take you to websites we
             don’t control. We aren’t responsible for their content, accuracy,
             privacy practices, or availability. Read their terms and privacy
