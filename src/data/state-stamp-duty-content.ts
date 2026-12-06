@@ -282,10 +282,6 @@ export function buildStateFaqs(content: StateContent): ReadonlyArray<FaqItem> {
 
   const faqs: Array<FaqItem> = [
     {
-      q: `What are the stamp duty and registration charges in ${content.displayName}?`,
-      a: `In ${content.displayName}, the default rates are ${r.male}% stamp duty for male buyers and ${r.female}% for female buyers, plus ${r.registration}% registration. That is ${(r.male + r.registration).toFixed(2)}% and ${(r.female + r.registration).toFixed(2)}% in total, charged on the higher of the agreement value and the circle rate.`,
-    },
-    {
       q: `How much stamp duty applies in ${content.displayName} in 2026?`,
       a: `In ${content.displayName}, male buyers pay ${r.male}% stamp duty + ${r.registration}% registration. Female buyers pay ${r.female}% stamp duty + ${r.registration}% registration. ${r.note ?? ''} Total transaction cost is ${(r.male + r.registration).toFixed(2)}% for male buyers and ${(r.female + r.registration).toFixed(2)}% for female buyers.`,
     },
