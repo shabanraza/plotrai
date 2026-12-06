@@ -123,6 +123,7 @@ function CityConstructionPage() {
       title={meta.h1}
       tagline={`${content.city} house construction cost 2026: per sq ft rates for ${content.city}, ${content.state}, across all finish tiers, with budgets by house size and a stage-wise breakdown.`}
       variant="single-column"
+      showAd
       footnote={
         <>
           Source:{' '}

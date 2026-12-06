@@ -149,6 +149,7 @@ function StampDutyCalculatorPage() {
       title="Stamp duty calculator"
       tagline="State-wise stamp duty and registration charges for Indian property purchases. Female-buyer rates included. Updated 2026."
       variant="single-column"
+      showAd
     >
       <ResultBar
         label={`Stamp duty + registration in ${cityName || stateName}`}

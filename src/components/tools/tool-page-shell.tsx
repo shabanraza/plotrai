@@ -11,6 +11,8 @@ import {
   BreadcrumbSeparator,
 } from '#/components/ui/breadcrumb'
 import { cn } from '#/lib/utils'
+import { AdSlot } from '#/components/ads/ad-slot'
+import { AD_SLOTS } from '#/lib/adsense'
 
 type Variant = 'workbench' | 'progressive' | 'single-column' | 'reading'
 
@@ -35,6 +37,11 @@ interface ToolPageShellProps {
   illustration?: React.ReactNode
   children: React.ReactNode
   footnote?: React.ReactNode
+  /**
+   * Show one display ad after all of the page's content (results, guides, FAQ and sources), never
+   * between inputs and results. Opt-in, for a few high-traffic calculators only.
+   */
+  showAd?: boolean
 }
 
 const VARIANT_MAX_W: Record<Variant, string> = {
@@ -60,6 +67,7 @@ export function ToolPageShell({
   illustration,
   children,
   footnote,
+  showAd = false,
 }: ToolPageShellProps) {
   const contentWidth = VARIANT_CONTENT_W[variant]
   // Pages in the site map get Home › Hub › [parent tool] › Page; the page's own last label is kept
@@ -114,6 +122,8 @@ export function ToolPageShell({
         </header>
 
         {children}
+
+        {showAd && <AdSlot slot={AD_SLOTS.toolBelowResults} className="mt-14" />}
 
         {footnote && (
           <p className="mt-12 max-w-[62ch] text-xs leading-6 text-[var(--muted-foreground)]/80">

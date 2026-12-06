@@ -153,6 +153,7 @@ function ConstructionCostCalculatorPage() {
       title="House construction cost calculator"
       tagline="Estimate house construction cost per sq ft in India, broken down across 7 build stages. Bangalore, Mumbai, Delhi, Pune, Chennai, Hyderabad and more."
       variant="single-column"
+      showAd
     >
       <ResultBar
         label={`Construction cost in ${city}`}
