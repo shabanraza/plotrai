@@ -6,7 +6,7 @@ import {
   cityRateStats,
   stageCostRows,
 } from '#/data/city-construction-content'
-import { CITY_RATES, STAGES } from '#/data/construction-cost-rates'
+import { CITY_RATES, STAGES, isBenchmarkCity } from '#/data/construction-cost-rates'
 
 const city = (slug: string) => {
   const c = CITY_BY_SLUG.get(slug)
@@ -15,14 +15,32 @@ const city = (slug: string) => {
 }
 
 describe('city construction insights', () => {
-  it('compares a city with the average of tracked cities', () => {
-    const names = Object.keys(CITY_RATES).filter((c) => c !== 'Other')
-    const avg = names.reduce((s, c) => s + CITY_RATES[c].standard, 0) / names.length
+  it('ranks a city only against cities from the same rate source', () => {
+    const published = Object.keys(CITY_RATES).filter((c) => c !== 'Other' && !isBenchmarkCity(c))
+    const benchmark = Object.keys(CITY_RATES).filter((c) => c !== 'Other' && isBenchmarkCity(c))
+    const avg = published.reduce((s, c) => s + CITY_RATES[c].standard, 0) / published.length
     const stats = cityRateStats('Mumbai')!
-    expect(stats.count).toBe(names.length)
+    expect(stats.benchmark).toBe(false)
+    expect(stats.count).toBe(published.length)
     expect(stats.average).toBeCloseTo(avg)
     expect(stats.higher).toBe(0)
-    expect(cityRateStats('Kanpur')!.lower).toBe(0)
+    const kanpur = cityRateStats('Kanpur')!
+    expect(kanpur.benchmark).toBe(true)
+    expect(kanpur.count).toBe(benchmark.length)
+  })
+
+  it('tags benchmark cities with a lower-bound caveat', () => {
+    for (const slug of ['bangalore', 'hyderabad', 'kolkata', 'gurgaon', 'kanpur']) {
+      const c = CITY_BY_SLUG.get(slug)
+      if (!c || !isBenchmarkCity(c.city)) continue
+      expect(buildCityInsights(c)[0], slug).toContain('lower bound')
+    }
+  })
+
+  it('never prints ₹0 lakh, including the gap to the average', () => {
+    for (const c of CITY_CONTENT) {
+      expect(buildCityInsights(c).join(' '), c.slug).not.toMatch(/₹0 lakh|₹0\.0 lakh/)
+    }
   })
 
   it('splits a build into rupees per stage that add up to the total', () => {

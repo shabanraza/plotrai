@@ -13,6 +13,8 @@ export const GST_PERCENT: Record<PropertyStage, number> = {
 export interface HomeBuyingCostInput {
   propertyValue: number
   rate: StampDutyRate
+  /** STAMP_DUTY state name, so value-dependent rules (slabs, limits) apply */
+  state?: string
   gender: StampDutyGender
   stage: PropertyStage
   brokeragePercent: number
@@ -78,6 +80,7 @@ export function calculateHomeBuyingCost(
     rate: input.rate,
     gender: input.gender,
     loanLtvPercent: 0,
+    state: input.state,
   })
 
   const gstPercent = GST_PERCENT[input.stage]

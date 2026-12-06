@@ -9,7 +9,7 @@ import {
   type FinishTier,
 } from './construction-cost-rates'
 import { STATE_CONTENT, getStateEntry } from './state-stamp-duty-content'
-import { chargesFor } from './stamp-duty-insights'
+import { chargesFor, effectiveRate, pct, stateRuleNote } from './stamp-duty-insights'
 import type { FaqItem } from '#/lib/seo'
 
 export interface CityContent {
@@ -491,15 +491,28 @@ export function getRelatedCities(slug: string): ReadonlyArray<CityContent> {
   return out
 }
 
-const TRACKED_CITIES = Object.keys(CITY_RATES).filter((c) => c !== 'Other')
+/** House size used for every computed comparison on the city pages. */
+export const CITY_COMPARE_SQFT = 1200
 
-/** Where a city's standard rate sits among the cities we track. */
+/** Cities whose rates are published InfraLens figures (the benchmark cities are ranked separately). */
+const PUBLISHED_CITIES = Object.keys(CITY_RATES).filter((c) => c !== 'Other' && !isBenchmarkCity(c))
+
+/**
+ * Where a city's standard rate sits among cities from the same rate source. InfraLens cities are
+ * ranked against InfraLens cities only; benchmark cities against the other benchmark cities, so a
+ * lower-bound table is never mixed into a "most / least expensive" claim.
+ */
 export function cityRateStats(cityName: string) {
   const r = getCityRates(cityName)
   if (!r) return undefined
-  const rates = TRACKED_CITIES.map((c) => CITY_RATES[c].standard)
+  const benchmark = isBenchmarkCity(cityName)
+  const pool = benchmark
+    ? Object.keys(CITY_RATES).filter((c) => c !== 'Other' && isBenchmarkCity(c))
+    : PUBLISHED_CITIES
+  const rates = pool.map((c) => CITY_RATES[c].standard)
   return {
-    count: TRACKED_CITIES.length,
+    benchmark,
+    count: pool.length,
     average: rates.reduce((s, n) => s + n, 0) / rates.length,
     higher: rates.filter((n) => n > r.standard).length,
     lower: rates.filter((n) => n < r.standard).length,
@@ -513,57 +526,96 @@ export function stageCostRows(r: CityRates, sqft: number, tier: FinishTier) {
   return STAGES.map((s) => ({ ...s, cost: (sqft * r[tier] * s.percent) / 100 }))
 }
 
-const lakhText = (n: number) => `₹${(n / 100000).toLocaleString('en-IN', { maximumFractionDigits: 1 })} lakh`
+/** "₹6.1 lakh", or exact rupees when the amount would round to ₹0.0 lakh. */
+export function moneyText(n: number) {
+  const abs = Math.abs(n)
+  if (abs >= 5_000) return `₹${(abs / 100000).toLocaleString('en-IN', { maximumFractionDigits: 1 })} lakh`
+  return formatRupees(Math.round(abs))
+}
+
+/** "₹6.1 lakh more", "₹3,600 less" or "about the same". */
+function gapText(n: number, more = 'more', less = 'less') {
+  if (Math.round(n) === 0) return 'about the same'
+  return `${moneyText(n)} ${n > 0 ? more : less}`
+}
+
+const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
+
+const BENCHMARK_TAG = ' (our benchmark rate, a lower bound)'
 
 /**
- * Paragraphs computed for one city: where its rate sits among tracked cities, how it compares
- * with other cities in the same state (or nearby ones), what each finish upgrade adds, and the
- * stamp duty on buying the plot from the state's rate table.
+ * Paragraphs computed for one city: where its rate sits among cities from the same source, how it
+ * compares with other cities in the same state (or nearby ones), what each finish upgrade adds
+ * against the typical step, and the stamp duty on buying the plot.
  */
 export function buildCityInsights(content: CityContent): ReadonlyArray<string> {
   const r = getCityRates(content.city)
   const stats = cityRateStats(content.city)
   if (!r || !stats) return []
   const out: Array<string> = []
-  const area = 1200
+  const area = CITY_COMPARE_SQFT
+  const areaText = `${area.toLocaleString('en-IN')} sq ft`
 
   const same = stats.count - 1 - stats.higher - stats.lower
   const vsAvg = (r.standard - stats.average) * area
-  const others = stats.count - 1
-  const quarter = others / 4
+  const poolName = stats.benchmark
+    ? `${stats.count} cities priced from our own benchmark table`
+    : `${stats.count} cities with published InfraLens rates`
+  const quarter = (stats.count - 1) / 4
   const position =
     stats.higher === 0 && same === 0
-      ? `the most expensive of the ${stats.count} cities we track`
+      ? `the most expensive of the ${poolName}`
       : stats.lower === 0 && same === 0
-        ? `the least expensive of the ${stats.count} cities we track`
-        : `${stats.higher <= quarter ? 'near the top' : stats.lower <= quarter ? 'near the bottom' : 'in the middle'} of the ${stats.count} cities we track: ${stats.higher} cost more and ${stats.lower} cost less${same > 0 ? `, with ${same} at the same rate` : ''}`
+        ? `the least expensive of the ${poolName}`
+        : `${stats.higher <= quarter ? 'near the top' : stats.lower <= quarter ? 'near the bottom' : 'in the middle'} of the ${poolName}: ${plural(stats.higher, 'costs', 'cost')} more and ${plural(stats.lower, 'costs', 'cost')} less${same > 0 ? `, with ${same} at the same rate` : ''}`
   out.push(
-    `At ${formatRupees(r.standard)}/sq ft for standard finish, ${content.city} is ${position}. The average standard rate across those cities is ${formatRupees(Math.round(stats.average))}/sq ft, so a ${area.toLocaleString('en-IN')} sq ft house here costs about ${lakhText(Math.abs(vsAvg))} ${vsAvg >= 0 ? 'more' : 'less'} than it would at the average rate.`,
+    `At ${formatRupees(r.standard)}/sq ft for standard finish, ${content.city} is ${position}. Their average standard rate is ${formatRupees(Math.round(stats.average))}/sq ft, so a ${areaText} house here costs ${gapText(vsAvg)} than it would at the average rate.${
+      stats.benchmark
+        ? ' These benchmark rates run lower than the InfraLens figures used for most cities, so treat them as a lower bound and compare with local quotes.'
+        : ''
+    }`,
   )
 
   const sameState = CITY_CONTENT.filter((c) => c.state === content.state && c.slug !== content.slug)
-  const peers = sameState.length > 0 ? sameState : (NEARBY[content.slug] ?? []).map((s) => CITY_BY_SLUG.get(s)).filter((c): c is CityContent => !!c).slice(0, 3)
+  const peers =
+    sameState.length > 0
+      ? sameState
+      : (NEARBY[content.slug] ?? [])
+          .map((s) => CITY_BY_SLUG.get(s))
+          .filter((c): c is CityContent => !!c)
+          .slice(0, 3)
+  const mixed = peers.some((c) => getCityRates(c.city) && isBenchmarkCity(c.city) !== stats.benchmark)
   const peerText = peers
     .map((c) => {
       const pr = getCityRates(c.city)
       if (!pr) return null
+      const tag = isBenchmarkCity(c.city) ? BENCHMARK_TAG : ''
       const gap = (pr.standard - r.standard) * area
-      return gap === 0
-        ? `${c.city} is at the same ${formatRupees(pr.standard)}/sq ft`
-        : `${c.city} is ${formatRupees(pr.standard)}/sq ft, ${lakhText(Math.abs(gap))} ${gap > 0 ? 'more' : 'less'} on the same house`
+      return Math.round(gap) === 0
+        ? `${c.city}${tag} is at the same ${formatRupees(pr.standard)}/sq ft`
+        : `${c.city}${tag} is ${formatRupees(pr.standard)}/sq ft, ${gapText(gap)} on the same house`
     })
     .filter(Boolean)
   if (peerText.length > 0) {
     out.push(
-      `${sameState.length > 0 ? `Within ${content.state}` : 'Nearby'}, ${peerText.join('; ')}. Comparing ${area.toLocaleString('en-IN')} sq ft at standard finish.`,
+      `${sameState.length > 0 ? `Within ${content.state}` : 'Nearby'}, ${peerText.join('; ')}. Comparing ${areaText} at standard finish.${
+        mixed && stats.benchmark
+          ? ` ${content.city} itself uses our benchmark rate, so the real gap to the InfraLens cities may be smaller.`
+          : ''
+      }`,
     )
   }
 
-  const up1 = (r.standard - r.basic) * area
-  const up2 = (r.premium - r.standard) * area
-  const up3 = (r.luxury - r.premium) * area
+  // Finish upgrades, set against the typical step in cities from the same source.
+  const pool = stats.benchmark
+    ? Object.keys(CITY_RATES).filter((c) => c !== 'Other' && isBenchmarkCity(c))
+    : PUBLISHED_CITIES
+  const avgStep = pool.reduce((s, c) => s + (CITY_RATES[c].premium - CITY_RATES[c].basic), 0) / pool.length
+  const step = r.premium - r.basic
+  const stepGap = (step - avgStep) * area
+  const luxuryPct = Math.round(((r.luxury - r.standard) / r.standard) * 100)
   out.push(
-    `Finish is the biggest lever after size. On a ${area.toLocaleString('en-IN')} sq ft house in ${content.city}, moving from basic to standard adds ${lakhText(up1)}, standard to premium adds ${lakhText(up2)}, and premium to luxury adds ${lakhText(up3)}. If the budget is tight, one option is to build the structure at standard and upgrade flooring and fittings later, room by room.`,
+    `On a ${areaText} house in ${content.city}, basic to standard adds ${moneyText((r.standard - r.basic) * area)} and standard to premium adds ${moneyText((r.premium - r.standard) * area)}. The full basic-to-premium step is ${gapText(stepGap, 'more', 'less')} than the typical step across those cities, and luxury finish costs ${luxuryPct}% more per sq ft than standard here. If the budget is tight, build the structure at standard and upgrade flooring and fittings later, room by room.`,
   )
 
   const stateContent = STATE_CONTENT.find((s) => s.displayName === content.state || s.state === content.state)
@@ -571,17 +623,22 @@ export function buildCityInsights(content: CityContent): ReadonlyArray<string> {
   if (stateContent && stampEntry) {
     const cityRow = stampEntry.cities?.find((c) => c.city === content.city)
     const plot = 5_000_000
-    const entry = cityRow ? { ...stampEntry, default: cityRow.rates } : stampEntry
-    const male = chargesFor(entry, 'male', plot)
-    const female = chargesFor(entry, 'female', plot)
+    const base = cityRow?.rates ?? stampEntry.default
+    const eff = effectiveRate(stampEntry, plot, base)
+    const male = chargesFor(stampEntry, 'male', plot, base)
+    const female = chargesFor(stampEntry, 'female', plot, base)
     const where = cityRow ? content.city : stateContent.displayName
+    const cap = base.registrationCap
+      ? ` capped at ${formatRupees(base.registrationCap)}`
+      : ''
     out.push(
-      `Buying the plot as well? Stamp duty and registration are separate from construction. At the ${where} rates on our stamp duty pages (${entry.default.male}% stamp duty for men, ${entry.default.female}% for women, plus ${entry.default.registration}% registration${entry.default.registrationCap ? ` capped at ${formatRupees(entry.default.registrationCap)}` : ''}), a ${lakhText(plot)} plot costs ${formatRupees(Math.round(male.total))} in government charges for a male buyer${female.total < male.total ? ` and ${formatRupees(Math.round(female.total))} for a female buyer` : ''}.`,
+      `Buying the plot as well? Stamp duty and registration are separate from construction. On a ${moneyText(plot)} plot at the ${where} rates on our stamp duty pages (${pct(eff.male)} stamp duty for men, ${pct(eff.female)} for women at that value, plus ${pct(base.registration)} registration${cap}), government charges come to ${formatRupees(Math.round(male.total))} for a male buyer${female.total < male.total ? ` and ${formatRupees(Math.round(female.total))} for a female buyer` : ''}.${stateRuleNote(stampEntry.state)}`,
     )
   }
 
   return out
 }
+
 
 export function buildCityFaqs(content: CityContent): ReadonlyArray<FaqItem> {
   const r = getCityRates(content.city)

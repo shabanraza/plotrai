@@ -18,6 +18,7 @@ import {
 } from '#/components/ui/table'
 import {
   CITY_BY_SLUG,
+  CITY_COMPARE_SQFT,
   buildCityFaqs,
   buildCityInsights,
   buildCityMeta,
@@ -108,7 +109,7 @@ function CityConstructionPage() {
   const tiers: ReadonlyArray<FinishTier> = ['basic', 'standard', 'premium', 'luxury']
   const sizeTiers: ReadonlyArray<FinishTier> = ['basic', 'standard', 'premium']
   const sizeRows = buildSizeCostRows(r)
-  const stageRows = stageCostRows(r, 1000, 'standard')
+  const stageRows = stageCostRows(r, CITY_COMPARE_SQFT, 'standard')
   const insights = buildCityInsights(content)
   const updated = formatShortDate(CONSTRUCTION_LAST_UPDATED)
 
@@ -234,7 +235,7 @@ function CityConstructionPage() {
 
         <ToolSection
           label="Stage-wise breakdown"
-          description={`Where each rupee goes in a typical ${content.city} construction, with the amount on a 1,000 sq ft standard-finish house.`}
+          description={`Where each rupee goes in a typical ${content.city} construction, with the amount on a ${CITY_COMPARE_SQFT.toLocaleString('en-IN')} sq ft standard-finish house.`}
         >
           <div className="overflow-x-auto">
             <Table>
@@ -242,7 +243,7 @@ function CityConstructionPage() {
                 <TableRow>
                   <TableHead>Stage</TableHead>
                   <TableHead className="text-right">% of total</TableHead>
-                  <TableHead className="text-right">1,000 sq ft</TableHead>
+                  <TableHead className="text-right">{CITY_COMPARE_SQFT.toLocaleString('en-IN')} sq ft</TableHead>
                   <TableHead className="hidden md:table-cell">Includes</TableHead>
                 </TableRow>
               </TableHeader>

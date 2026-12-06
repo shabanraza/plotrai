@@ -138,6 +138,7 @@ function DelhiCircleRatePage() {
     rate: delhiRate,
     gender,
     loanLtvPercent: 0,
+    state: 'Delhi (NCT)',
   })
 
   const unitLabel = unit === 'sqyd' ? 'sq yd' : 'sq m'

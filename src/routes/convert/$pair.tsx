@@ -28,6 +28,7 @@ import {
   buildUnitPageInsights,
   convertForPage,
   formatArea,
+  unitName,
   otherUnitRows,
   pageFactor,
   pageTitle,
@@ -178,10 +179,11 @@ function UnitPairPage() {
               {page.commonValues.map((v) => (
                 <TableRow key={v}>
                   <TableCell className="font-medium tabular-nums">
-                    {formatArea(v)} {page.fromShort}
+                    {formatArea(v)} {unitName(page.fromShort, v)}
                   </TableCell>
                   <TableCell className="text-right font-semibold tabular-nums">
-                    {formatArea(convertForPage(page, v))} {page.toShort}
+                    {formatArea(convertForPage(page, v))}{' '}
+                    {unitName(page.toShort, formatArea(convertForPage(page, v)))}
                   </TableCell>
                 </TableRow>
               ))}
@@ -246,13 +248,13 @@ function UnitPairPage() {
           <ToolSection
             label={
               regional.varies === 'from'
-                ? `${formatArea(regional.amount)} ${variantUnit(page)} in each region`
+                ? `${formatArea(regional.amount)} ${unitName(variantUnit(page), regional.amount)} in each region`
                 : `One UP ${variantUnit(page)} in each region's ${variantUnit(page)}`
             }
             description={
               regional.varies === 'from'
-                ? `The same ${formatArea(regional.amount)} ${variantUnit(page)} in ${page.toShort}, at each regional size above.`
-                : `${formatArea(regional.amount)} ${page.fromShort} (one UP ${variantUnit(page)}) counted in each region's ${variantUnit(page)}.`
+                ? `The same ${formatArea(regional.amount)} ${unitName(variantUnit(page), regional.amount)} in ${page.toShort}, at each regional size above.`
+                : `${formatArea(regional.amount)} ${unitName(page.fromShort, regional.amount)} (one UP ${variantUnit(page)}) counted in each region's ${variantUnit(page)}.`
             }
           >
             <Table>

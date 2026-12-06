@@ -6,7 +6,6 @@ import {
   citiesWithDifferentRates,
   exampleRows,
   inr,
-  rateForValue,
   stateTotals,
   valueLabel,
   womenConcessionStates,
@@ -27,15 +26,7 @@ describe('stamp duty insights', () => {
       total: 350_000,
     })
     expect(chargesFor(entry('Haryana'), 'male', 10_000_000).registration).toBe(50_000)
-    expect(chargesFor(entry('Uttarakhand'), 'male', 10_000_000).registration).toBe(25_000)
-  })
-
-  it('applies the Karnataka slabs and the Uttarakhand ₹25 lakh limit from the rate notes', () => {
-    expect(rateForValue(entry('Karnataka'), 2_000_000).male).toBe(2)
-    expect(rateForValue(entry('Karnataka'), 3_000_000).male).toBe(3)
-    expect(rateForValue(entry('Karnataka'), 5_000_000).male).toBe(5)
-    expect(rateForValue(entry('Uttarakhand'), 2_000_000).female).toBe(3.75)
-    expect(rateForValue(entry('Uttarakhand'), 5_000_000).female).toBe(5)
+    expect(chargesFor(entry('Uttarakhand'), 'male', 10_000_000).registration).toBe(50_000)
   })
 
   it('ranks every state by total charges, highest first', () => {
@@ -49,7 +40,9 @@ describe('stamp duty insights', () => {
     const states = womenConcessionStates().map((s) => s.state)
     expect(states).toContain('Delhi (NCT)')
     expect(states).not.toContain('Kerala')
-    expect(states).not.toContain('Uttarakhand')
+    expect(states).toContain('Uttarakhand') // 3.75% on the first ₹25 lakh
+    expect(states).toContain('Uttar Pradesh')
+    expect(states).not.toContain('Karnataka')
   })
 
   it('finds cities with their own rate', () => {
@@ -77,7 +70,27 @@ describe('stamp duty insights', () => {
     }
     expect(seen.size).toBe(STATE_CONTENT.length)
     expect(buildStateInsights(entry('Maharashtra'), 'Maharashtra').join(' ')).toContain('Pune')
-    expect(buildStateInsights(entry('Haryana'), 'Haryana').join(' ')).toContain('capped at ₹50,000')
+    expect(buildStateInsights(entry('Haryana'), 'Haryana').join(' ')).toContain('tops out at ₹50,000')
+  })
+
+  it('uses the verified rules and hedges in the page text and FAQs', () => {
+    const all = STATE_CONTENT.flatMap((c) => [
+      ...buildStateInsights(getStateEntry(c.state)!, c.displayName),
+      ...(c.extraContext ?? []),
+      ...buildStateFaqs(c).map((f) => f.a),
+    ]).join(' ')
+    expect(all).not.toMatch(/₹10,000 rebate|Some sources quote|in urban areas, regardless/)
+    const up = STATE_CONTENT.find((s) => s.slug === 'uttar-pradesh')!
+    const upText = [...(up.extraContext ?? []), ...buildStateFaqs(up).map((f) => f.a)].join(' ')
+    expect(upText).toContain('decided at the sub-registrar office')
+    const uk = buildStateInsights(entry('Uttarakhand'), 'Uttarakhand').join(' ')
+    expect(uk).toContain('twice in her lifetime')
+    expect(uk).toContain('₹2,18,750')
+    const cg = buildStateInsights(entry('Chhattisgarh'), 'Chhattisgarh').join(' ')
+    expect(cg).toContain('Joint ownership treatment not confirmed')
+    for (const slug of ['karnataka', 'uttar-pradesh', 'haryana', 'uttarakhand', 'chhattisgarh']) {
+      expect(STATE_CONTENT.find((s) => s.slug === slug)!.lastVerified, slug).toBe('Dec 2026')
+    }
   })
 
   it('applies the registration cap in the ₹1 crore FAQ', () => {
