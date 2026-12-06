@@ -12,6 +12,7 @@ import Header from '../components/Header'
 import { Toaster } from '../components/ui/sonner'
 import { ChatPanel } from '../components/ai-chat/chat-panel'
 import { organizationLd, websiteLd } from '#/lib/seo'
+import { ADSENSE_CLIENT, adsenseScriptSrc } from '#/lib/adsense'
 
 import PostHogProvider from '../integrations/posthog/provider'
 
@@ -47,6 +48,8 @@ export const Route = createRootRouteWithContext<MyRouterContext>()({
       { name: 'twitter:image', content: 'https://plotrai.in/og/landing.png' },
       { name: 'twitter:site', content: '@plotrai' },
       { name: 'robots', content: 'index, follow' },
+      // AdSense site verification; only when VITE_ADSENSE_CLIENT is set at build time
+      ...(ADSENSE_CLIENT ? [{ name: 'google-adsense-account', content: ADSENSE_CLIENT }] : []),
     ],
     links: [
       { rel: 'preconnect', href: 'https://fonts.googleapis.com' },
@@ -81,6 +84,9 @@ function RootDocument({ children }: { children: React.ReactNode }) {
           />
         )}
         {GA_SCRIPT && <script dangerouslySetInnerHTML={{ __html: GA_SCRIPT }} />}
+        {ADSENSE_CLIENT && (
+          <script async src={adsenseScriptSrc(ADSENSE_CLIENT)} crossOrigin="anonymous" />
+        )}
         <HeadContent />
       </head>
       <body className="flex min-h-dvh flex-col font-sans antialiased [overflow-wrap:anywhere] selection:bg-[rgba(79,184,178,0.24)]">

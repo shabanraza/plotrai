@@ -7,6 +7,7 @@ import {
   headingId,
 } from '#/components/blog/article-contents'
 import { ReadingProgress } from '#/components/blog/reading-progress'
+import { AdSlot } from '#/components/ads/ad-slot'
 import { CalloutLink } from '#/components/tools/next-step-card'
 import { sourceKind } from '#/components/tools/tool-sources'
 import {
@@ -41,6 +42,7 @@ import {
   getToolLinkItem,
   getTopicHubLinkItem,
 } from '#/data/blog-content'
+import { AD_SLOTS } from '#/lib/adsense'
 import { breadcrumbForPath } from '#/data/site-map'
 import { track } from '#/lib/track'
 import {
@@ -137,6 +139,8 @@ function BlogArticlePage() {
   const tool = firstTool ? getToolLinkItem(firstTool) : null
   const next = readNext ? getArticleLinkItem(readNext) : null
   const hub = getTopicHubLinkItem(article.topicHubPath)
+  // -1 (no in-content ad) for articles with fewer than three sections
+  const inContentAdAfter = article.sections.length >= 3 ? Math.min(2, article.sections.length - 2) : -1
   const moreLinks = [
     ...otherTools.map(getToolLinkItem),
     ...otherArticles.map(getArticleLinkItem),
@@ -269,6 +273,10 @@ function BlogArticlePage() {
                     }
                   />
                 )}
+
+                {/* One in-content unit after the 3rd section (the 2nd in three-section articles), so a
+                    full section always separates it from the calculator link and the FAQ */}
+                {index === inContentAdAfter && <AdSlot slot={AD_SLOTS.articleInContent} />}
               </Fragment>
             ))}
           </div>
@@ -369,11 +377,12 @@ function BlogArticlePage() {
           )}
         </article>
 
-        {/* Right rail, desktop only. The space under the contents is reserved for a display ad
-            once AdSense is approved; nothing renders there until then. */}
+        {/* Right rail, desktop only: contents, then one display ad under them (renders nothing
+            until AdSense and its slot ID are configured). */}
         <aside className="hidden lg:block">
           <div className="sticky top-20 flex flex-col gap-8">
             <ArticleContents items={contents} />
+            <AdSlot slot={AD_SLOTS.articleRail} variant="rail" />
           </div>
         </aside>
       </div>
