@@ -1,5 +1,6 @@
 import type { FaqItem } from '#/lib/seo'
 import { costRange, rateRange } from '#/lib/cost-format'
+import { GROUND_ONLY_PERCENT } from '#/data/construction-cost-rates'
 
 /**
  * SEO content per tool — FAQ items target English India long-tail
@@ -121,6 +122,10 @@ export const CONSTRUCTION_COST_FAQS: ReadonlyArray<FaqItem> = [
   {
     q: 'What is the construction cost per sq ft in 2026?',
     a: `Across the cities we track, construction cost runs ${rateRange('basic')} for basic finish, ${rateRange('standard')} for standard, ${rateRange('premium')} for premium and ${rateRange('luxury')} for luxury. These cover labour and material for civil work only. They exclude land, government approvals and interior fit-out.`,
+  },
+  {
+    q: 'How is house construction cost calculated floor wise?',
+    a: `Multiply the built-up area of each floor by the per sq ft rate for your city and finish, then add the floors together. This calculator applies the same rate to every floor, so two floors of 1,000 sq ft cost exactly twice one floor. That is a safe upper estimate. In practice site preparation and foundation (about ${GROUND_ONLY_PERCENT}% of a single-storey build in our stage model) are paid only once, so an upper floor usually costs somewhat less than the ground floor. Our 30x40 cost guide shows that G+1 worked out.`,
   },
   {
     q: 'What is included in construction cost?',

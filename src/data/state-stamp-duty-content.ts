@@ -311,7 +311,7 @@ export function buildStateFaqs(content: StateContent): ReadonlyArray<FaqItem> {
 
   const faqs: Array<FaqItem> = [
     {
-      q: `How much stamp duty applies in ${content.displayName} in 2026?`,
+      q: `How much are stamp duty and registration charges on property in ${content.displayName} in 2026?`,
       a: `In ${content.displayName}, male buyers pay ${r.male}% stamp duty + ${regMale}% registration. Female buyers pay ${r.female}% stamp duty + ${regFemale}% registration. ${r.note ?? ''} Before any registration cap, the total is ${Number((r.male + regMale).toFixed(2))}% for male buyers and ${Number((r.female + regFemale).toFixed(2))}% for female buyers.`,
     },
     {
