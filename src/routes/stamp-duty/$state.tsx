@@ -21,6 +21,7 @@ import {
   STATE_CONTENT,
   getStateEntry,
   buildStateFaqs,
+  buildStateMeta,
   buildStateInsights,
 } from '#/data/state-stamp-duty-content'
 import { exampleRows, inr, valueLabel } from '#/data/stamp-duty-insights'
@@ -39,13 +40,10 @@ export const Route = createFileRoute('/stamp-duty/$state')({
   head: ({ loaderData }) => {
     const content = loaderData?.content
     if (!content) return {}
-    const entry = getStateEntry(content.state)
-    if (!entry) return {}
+    const meta = buildStateMeta(content)
+    if (!meta) return {}
     const faqs = buildStateFaqs(content)
-    const r = entry.default
-
-    const title = `Stamp Duty in ${content.displayName} 2026: ${r.male}% + ${r.registration}% Registration · Plotr Ai`
-    const description = `Stamp duty and registration charges in ${content.displayName} 2026: ${r.male}% for male buyers, ${r.female}% for female buyers, plus ${r.registration}% registration. Free calculator with city-wise breakdown.`
+    const { title, description } = meta
 
     const ogImage = `https://plotrai.in/og/stamp-duty-${content.slug}.png`
 
