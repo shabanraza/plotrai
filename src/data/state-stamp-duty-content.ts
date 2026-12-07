@@ -270,6 +270,31 @@ export function getAllStateSlugs(): ReadonlyArray<string> {
  * the rate, concession, and IGR portal are interpolated so each page
  * has substantive unique copy.
  */
+/**
+ * Search title and description for a state page. Worded to match what people search for (GSC,
+ * Nov 2026): "stamp duty in <state>", "stamp duty and registration charges in <state>" and
+ * "... for female / ladies". Percentages only — rupee totals would be wrong where registration is
+ * capped (Haryana, Uttarakhand).
+ */
+export function buildStateMeta(content: StateContent): { title: string; description: string } | null {
+  const entry = getStateEntry(content.state)
+  if (!entry) return null
+  const r = entry.default
+  const name = content.displayName
+  const hasConcession = r.female < r.male
+
+  const title = hasConcession
+    ? `Stamp Duty in ${name} 2026: ${r.male}%, ${r.female}% for Women + ${r.registration}% Registration · Plotr Ai`
+    : `Stamp Duty and Registration Charges in ${name} 2026: ${r.male}% + ${r.registration}% · Plotr Ai`
+
+  const rates = hasConcession
+    ? `${r.male}% for men and ${r.female}% for women`
+    : `${r.male}% for both men and women`
+  const description = `Stamp duty in ${name} in 2026 is ${rates}, plus ${r.registration}% registration charges. See joint-owner and city-wise rates, how the sale deed value is taxed, and a free calculator.`
+
+  return { title, description }
+}
+
 export function buildStateFaqs(content: StateContent): ReadonlyArray<FaqItem> {
   const entry = getStateEntry(content.state)
   if (!entry) return []
@@ -282,15 +307,26 @@ export function buildStateFaqs(content: StateContent): ReadonlyArray<FaqItem> {
 
   const faqs: Array<FaqItem> = [
     {
-      q: `How much stamp duty applies in ${content.displayName} in 2026?`,
+      q: `What are the stamp duty and registration charges in ${content.displayName} in 2026?`,
       a: `In ${content.displayName}, male buyers pay ${r.male}% stamp duty + ${r.registration}% registration. Female buyers pay ${r.female}% stamp duty + ${r.registration}% registration. ${r.note ?? ''} Total transaction cost is ${(r.male + r.registration).toFixed(2)}% for male buyers and ${(r.female + r.registration).toFixed(2)}% for female buyers.`,
     },
     {
-      q: `Do female buyers get a stamp duty discount in ${content.displayName}?`,
+      q: `What is the stamp duty for women in ${content.displayName}?`,
       a:
         womenSavings > 0
           ? `Yes, female buyers in ${content.displayName} get a ${womenSavings.toFixed(2)}% stamp duty concession (${r.female}% vs ${r.male}% for males). This discount usually applies when the property is registered in a woman's name or jointly with a woman as the primary owner.`
           : `${content.displayName} does not have a separate stamp duty concession for female buyers; male and female buyers both pay ${r.male}%. Rules vary by state, so this is important to note for ${content.displayName}.`,
+    },
+    {
+      q: `Is stamp duty in ${content.displayName} charged on the sale deed value or the circle rate?`,
+      a: `Stamp duty in ${content.displayName} is charged on whichever is higher: the price written in the sale deed, or the government circle rate (ready reckoner or guideline value) for that locality. Declaring a price below the circle rate does not lower the duty.`,
+    },
+    {
+      q: `What is the stamp duty on a jointly owned property in ${content.displayName}?`,
+      a:
+        r.joint === r.male
+          ? `A property registered in joint names in ${content.displayName} pays the same ${r.male}% stamp duty as a single owner, plus ${r.registration}% registration.`
+          : `A property registered jointly by a man and a woman in ${content.displayName} pays ${r.joint}% stamp duty, between the ${r.male}% rate for men and the ${r.female}% rate for women, plus ${r.registration}% registration.`,
     },
     {
       q: `Where can stamp duty be paid for ${content.displayName}?`,

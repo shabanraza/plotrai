@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest'
 import {
   STATE_CONTENT,
   buildStateFaqs,
+  buildStateMeta,
   getStateEntry,
 } from '#/data/state-stamp-duty-content'
 import { calculateStampDuty } from '../stamp-duty'
@@ -16,6 +17,30 @@ describe('state stamp duty pages', () => {
       expect(getStateEntry(content.state), content.state).toBeDefined()
       expect(SITEMAP).toContain(`https://plotrai.in/stamp-duty/${content.slug}`)
       expect(buildStateFaqs(content).length).toBeGreaterThanOrEqual(5)
+    }
+  })
+
+  it('writes search titles that match how people search each state', () => {
+    const meta = (slug: string) => buildStateMeta(STATE_CONTENT.find((s) => s.slug === slug)!)!
+
+    // No concession: lead with "stamp duty and registration charges in <state>".
+    expect(meta('gujarat').title).toBe(
+      'Stamp Duty and Registration Charges in Gujarat 2026: 4.9% + 1% · Plotr Ai',
+    )
+    expect(meta('gujarat').description).toContain('4.9% for both men and women')
+
+    // Concession: the women's rate is in the title.
+    expect(meta('punjab').title).toBe(
+      'Stamp Duty in Punjab 2026: 7%, 5% for Women + 1% Registration · Plotr Ai',
+    )
+    expect(meta('punjab').description).toContain('7% for men and 5% for women')
+
+    for (const content of STATE_CONTENT) {
+      const m = buildStateMeta(content)!
+      expect(m.description.length, content.slug).toBeLessThanOrEqual(200)
+      const questions = buildStateFaqs(content).map((f) => f.q)
+      expect(questions.some((q) => q.includes('for women')), content.slug).toBe(true)
+      expect(questions.some((q) => q.includes('sale deed')), content.slug).toBe(true)
     }
   })
 
