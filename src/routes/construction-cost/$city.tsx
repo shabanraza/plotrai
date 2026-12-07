@@ -18,17 +18,19 @@ import {
 } from '#/components/ui/table'
 import {
   CITY_BY_SLUG,
+  CITY_COMPARE_SQFT,
   buildCityFaqs,
+  buildCityInsights,
   buildCityMeta,
   buildSizeCostRows,
   cityContextParagraphs,
   formatShortDate,
   getCityRates,
   getRelatedCities,
+  stageCostRows,
 } from '#/data/city-construction-content'
 import {
   TIER_LABELS,
-  STAGES,
   CONSTRUCTION_LAST_UPDATED,
   GROUND_ONLY_PERCENT,
   BENCHMARK_RATE_NOTE,
@@ -107,6 +109,8 @@ function CityConstructionPage() {
   const tiers: ReadonlyArray<FinishTier> = ['basic', 'standard', 'premium', 'luxury']
   const sizeTiers: ReadonlyArray<FinishTier> = ['basic', 'standard', 'premium']
   const sizeRows = buildSizeCostRows(r)
+  const stageRows = stageCostRows(r, CITY_COMPARE_SQFT, 'standard')
+  const insights = buildCityInsights(content)
   const updated = formatShortDate(CONSTRUCTION_LAST_UPDATED)
 
   return (
@@ -221,9 +225,17 @@ function CityConstructionPage() {
           </p>
         </ToolSection>
 
+        <ToolSection label={`How ${content.city} compares`}>
+          <div className="flex max-w-[68ch] flex-col gap-3 text-base leading-relaxed text-[var(--foreground)]/80">
+            {insights.map((p, i) => (
+              <p key={i}>{p}</p>
+            ))}
+          </div>
+        </ToolSection>
+
         <ToolSection
           label="Stage-wise breakdown"
-          description={`Where each rupee goes in a typical ${content.city} construction.`}
+          description={`Where each rupee goes in a typical ${content.city} construction, with the amount on a ${CITY_COMPARE_SQFT.toLocaleString('en-IN')} sq ft standard-finish house.`}
         >
           <div className="overflow-x-auto">
             <Table>
@@ -231,14 +243,16 @@ function CityConstructionPage() {
                 <TableRow>
                   <TableHead>Stage</TableHead>
                   <TableHead className="text-right">% of total</TableHead>
+                  <TableHead className="text-right">{CITY_COMPARE_SQFT.toLocaleString('en-IN')} sq ft</TableHead>
                   <TableHead className="hidden md:table-cell">Includes</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {STAGES.map((s) => (
+                {stageRows.map((s) => (
                   <TableRow key={s.key}>
                     <TableCell className="font-medium">{s.label}</TableCell>
                     <TableCell className="text-right tabular-nums">{s.percent}%</TableCell>
+                    <TableCell className="text-right tabular-nums">{lakhs(s.cost)}</TableCell>
                     <TableCell className="hidden md:table-cell text-sm text-[var(--muted-foreground)]">
                       {s.description}
                     </TableCell>

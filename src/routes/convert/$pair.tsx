@@ -25,11 +25,15 @@ import {
   LAND_UNIT_PAGES_LAST_REVIEWED,
   LAND_UNIT_PAGE_BY_SLUG,
   buildUnitPageFaqs,
+  buildUnitPageInsights,
   convertForPage,
   formatArea,
+  unitName,
+  otherUnitRows,
   pageFactor,
   pageTitle,
   qualifiedUnit,
+  regionalRows,
   variantUnit,
 } from '#/data/land-unit-pages'
 import { faqPageLd, softwareAppLd } from '#/lib/seo'
@@ -87,6 +91,9 @@ function UnitPairPage() {
   const reverse = LAND_UNIT_PAGES.find((p) => p.from === page.to && p.to === page.from)
   const others = LAND_UNIT_PAGES.filter((p) => p.slug !== page.slug)
   const faqs = buildUnitPageFaqs(page)
+  const regional = regionalRows(page)
+  const otherUnits = otherUnitRows(page)
+  const insights = buildUnitPageInsights(page)
 
   return (
     <ToolPageShell
@@ -172,10 +179,11 @@ function UnitPairPage() {
               {page.commonValues.map((v) => (
                 <TableRow key={v}>
                   <TableCell className="font-medium tabular-nums">
-                    {formatArea(v)} {page.fromShort}
+                    {formatArea(v)} {unitName(page.fromShort, v)}
                   </TableCell>
                   <TableCell className="text-right font-semibold tabular-nums">
-                    {formatArea(convertForPage(page, v))} {page.toShort}
+                    {formatArea(convertForPage(page, v))}{' '}
+                    {unitName(page.toShort, formatArea(convertForPage(page, v)))}
                   </TableCell>
                 </TableRow>
               ))}
@@ -236,9 +244,68 @@ function UnitPairPage() {
           </ToolSection>
         )}
 
+        {regional && (
+          <ToolSection
+            label={
+              regional.varies === 'from'
+                ? `${formatArea(regional.amount)} ${unitName(variantUnit(page), regional.amount)} in each region`
+                : `One UP ${variantUnit(page)} in each region's ${variantUnit(page)}`
+            }
+            description={
+              regional.varies === 'from'
+                ? `The same ${formatArea(regional.amount)} ${unitName(variantUnit(page), regional.amount)} in ${page.toShort}, at each regional size above.`
+                : `${formatArea(regional.amount)} ${unitName(page.fromShort, regional.amount)} (one UP ${variantUnit(page)}) counted in each region's ${variantUnit(page)}.`
+            }
+          >
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Region</TableHead>
+                  <TableHead className="text-right">
+                    {capitalize(regional.varies === 'from' ? page.toShort : variantUnit(page))}
+                  </TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {regional.rows.map((row) => (
+                  <TableRow key={row.region}>
+                    <TableCell className="whitespace-normal font-medium">{row.region}</TableCell>
+                    <TableCell className="text-right font-semibold tabular-nums">{row.value}</TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </ToolSection>
+        )}
+
+        <ToolSection
+          label={`1 ${page.fromShort} in other units`}
+          description="Handy when a sale deed, a land record and a dealer each use a different unit."
+        >
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Unit</TableHead>
+                <TableHead className="text-right">{`1 ${page.fromShort}${page.fromQualifier ? ` (${page.fromQualifier})` : ''}`}</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {otherUnits.map((row) => (
+                <TableRow key={row.unit}>
+                  <TableCell className="font-medium">{row.unit}</TableCell>
+                  <TableCell className="text-right font-semibold tabular-nums">{row.value}</TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </ToolSection>
+
         <ToolContext title={`How ${page.fromShort} to ${page.toShort} works`}>
           <p>{page.intro}</p>
           <p>{page.basisNote}</p>
+          {insights.map((p, i) => (
+            <p key={i}>{p}</p>
+          ))}
         </ToolContext>
 
         <ToolFaq items={faqs} />

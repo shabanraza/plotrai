@@ -47,7 +47,7 @@ import { canonicalLink, softwareAppLd, faqPageLd } from '#/lib/seo'
 import { STATE_CONTENT, stampDutySources } from '#/data/state-stamp-duty-content'
 import { Link } from '@tanstack/react-router'
 import { ArrowRight } from 'lucide-react'
-import { calculateStampDuty, type StampDutyGender } from '#/lib/stamp-duty'
+import { calculateStampDuty, registrationPercentFor, type StampDutyGender } from '#/lib/stamp-duty'
 
 export const Route = createFileRoute('/stamp-duty-calculator')({
   component: StampDutyCalculatorPage,
@@ -129,8 +129,9 @@ function StampDutyCalculatorPage() {
         rate,
         gender,
         loanLtvPercent: parseFloat(loanLtv) || 0,
+        state: stateName,
       }),
-    [gender, loanLtv, propertyValue, rate],
+    [gender, loanLtv, propertyValue, rate, stateName],
   )
 
   function handleStateChange(s: string) {
@@ -297,7 +298,7 @@ function StampDutyCalculatorPage() {
               <TableRow>
                 <TableCell className="py-3.5 font-medium">Stamp duty</TableCell>
                 <TableCell className="text-right tabular-nums text-[var(--muted-foreground)]">
-                  {result.stampDutyPercent}%
+                  {Number(result.stampDutyPercent.toFixed(2))}%
                 </TableCell>
                 <TableCell className="text-right tabular-nums">
                   ₹{formatINR(result.stampDutyAmount)}
@@ -308,7 +309,7 @@ function StampDutyCalculatorPage() {
                   Registration
                 </TableCell>
                 <TableCell className="text-right tabular-nums text-[var(--muted-foreground)]">
-                  {rate.registration}%
+                  {registrationPercentFor(stateName, rate, gender)}%
                   {rate.registrationCap
                     ? ` (cap ₹${formatINR(rate.registrationCap)})`
                     : ''}

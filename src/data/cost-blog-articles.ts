@@ -3,8 +3,11 @@ import {
   CITY_RATES,
   GROUND_ONLY_PERCENT,
   STAGES,
+  TIER_LABELS,
+  isBenchmarkCity,
   type FinishTier,
 } from '#/data/construction-cost-rates'
+import { convertLandArea } from '#/lib/plot-units'
 import {
   CITY_NAMES,
   costRange,
@@ -131,6 +134,85 @@ const STRUCTURE_FOUNDATION_PERCENT = STAGES.filter((st) =>
   ['structure', 'foundation'].includes(st.key),
 ).reduce((sum, st) => sum + st.percent, 0)
 
+/**
+ * Cities at the low end, middle and high end of the standard rate, for worked examples.
+ * Ties are broken by name so the pick never depends on object key order.
+ */
+export function referenceCities() {
+  const sorted = [...CITY_NAMES].sort(
+    (a, b) => CITY_RATES[a].standard - CITY_RATES[b].standard || a.localeCompare(b),
+  )
+  return {
+    low: sorted[0],
+    mid: sorted[Math.floor(sorted.length / 2)],
+    high: sorted[sorted.length - 1],
+  }
+}
+
+const REF_CITIES = referenceCities()
+
+/** Flags reference cities whose rates come from our own benchmark table rather than InfraLens. */
+const REF_BENCHMARK_NOTE = (() => {
+  const flagged = [REF_CITIES.low, REF_CITIES.mid, REF_CITIES.high].filter(isBenchmarkCity)
+  if (flagged.length === 0) return ''
+  const names = flagged.length > 1 ? `${flagged.slice(0, -1).join(', ')} and ${flagged.at(-1)}` : flagged[0]
+  return ` ${names} ${flagged.length > 1 ? 'use' : 'uses'} our own 2026-Q2 benchmark rate, which runs lower than the published InfraLens figures, so treat ${flagged.length > 1 ? 'those rows' : 'that row'} as a lower bound.`
+})()
+
+/** Cost of a G+1 house: full-rate ground floor plus an upper floor without site and foundation. */
+export function g1Cost(city: string, sqftPerFloor: number, tier: FinishTier) {
+  return sqftPerFloor * requireCity(city)[tier] * (1 + UPPER_FLOOR_FACTOR)
+}
+
+/** Average G+1 rate per sq ft as a share of the ground-floor rate. */
+export const G1_AVERAGE_PERCENT = Math.round(((1 + UPPER_FLOOR_FACTOR) / 2) * 100)
+
+function cityExampleTable(sqftPerFloor: number) {
+  const rows: ReadonlyArray<[string, string]> = [
+    ['Lowest rate', REF_CITIES.low],
+    ['Middle of range', REF_CITIES.mid],
+    ['Highest rate', REF_CITIES.high],
+  ]
+  return {
+    columns: ['City', 'Standard rate', 'Ground floor', 'G+1'],
+    rows: rows.map(([band, city]) => [
+      `${city} (${band.toLowerCase()})`,
+      `${rupees(requireCity(city).standard)}/sq ft`,
+      cityCost(city, sqftPerFloor, 'standard'),
+      lakh(g1Cost(city, sqftPerFloor, 'standard')),
+    ]),
+  }
+}
+
+function stageCostTable(sqft: number) {
+  return {
+    columns: ['Stage', 'Share of cost', `On ${sqft.toLocaleString('en-IN')} sq ft, standard`],
+    rows: STAGES.map((s) => [s.label, `${s.percent}%`, costRange(sqft, 'standard', s.percent / 100)]),
+  }
+}
+
+function tierTable() {
+  return {
+    columns: ['Finish', 'Rate in 2026', 'Typical specification'],
+    rows: TIERS.map(([tier, label]) => [label, rateRange(tier), TIER_LABELS[tier].helper]),
+  }
+}
+
+const formatUnits = (n: number) => n.toLocaleString('en-IN', { maximumFractionDigits: 2 })
+
+/** A plot area in the units buyers quote it in, e.g. "133.33 gaj (square yards), 111.48 sq m and 2.75 cents". */
+export function plotInUnits(sqft: number) {
+  const gaj = formatUnits(convertLandArea(sqft, 'sqft', 'sqyd'))
+  const sqm = formatUnits(convertLandArea(sqft, 'sqft', 'sqm'))
+  const cents = formatUnits(convertLandArea(sqft, 'sqft', 'cent'))
+  return `${gaj} gaj (square yards), ${sqm} sq m and ${cents} cents`
+}
+
+const NOBROKER_INTERIOR_SOURCE = {
+  label: 'NoBroker Interiors — budget home interior design (Aug 2026)',
+  url: 'https://www.nobroker.in/interiors/design-guides/budget-home-interior-design/',
+}
+
 const THREE_BHK_SIZES = [1200, 1400, 1500, 1600] as const
 
 export const COST_BLOG_ARTICLES = [
@@ -143,7 +225,7 @@ export const COST_BLOG_ARTICLES = [
     cluster: 'materials-cost',
     topicHubPath: '/construction-materials',
     datePublished: '2026-11-02',
-    dateModified: '2026-11-21',
+    dateModified: '2026-12-06',
     readingTime: '6 min read',
     hero: {
       eyebrow: 'Construction cost guide',
@@ -179,6 +261,34 @@ export const COST_BLOG_ARTICLES = [
             costRange(1000, tier, UPPER_FLOOR_FACTOR),
           ]),
         },
+      },
+      {
+        heading: 'Per-floor cost in three cities',
+        paragraphs: [
+          `The national band is wide, so price your own city. This table shows a 1,000 sq ft floor at standard finish in the city with the lowest standard rate we track (${REF_CITIES.low}), one in the middle of the range (${REF_CITIES.mid}) and the highest (${REF_CITIES.high}). The upper floor is priced at ${100 - GROUND_ONLY_PERCENT}% of the ground floor.${REF_BENCHMARK_NOTE}`,
+        ],
+        table: {
+          columns: ['City', 'Standard rate', 'Ground floor', 'Upper floor'],
+          rows: [REF_CITIES.low, REF_CITIES.mid, REF_CITIES.high].map((city) => [
+            city,
+            `${rupees(requireCity(city).standard)}/sq ft`,
+            cityCost(city, 1000, 'standard'),
+            lakh(1000 * requireCity(city).standard * UPPER_FLOOR_FACTOR),
+          ]),
+        },
+      },
+      {
+        heading: 'Building one floor now and another later',
+        paragraphs: [
+          'Many families build the ground floor first and add a floor when funds allow. That works, but only if the first phase is planned for the second.',
+        ],
+        bullets: [
+          'Have the structural engineer design the foundation and columns for the final number of floors before any digging starts.',
+          'Place the staircase so it can continue to the next floor without breaking into a room.',
+          'Ask the engineer how to protect the column reinforcement left for the next floor from rust while you wait.',
+          'Check that your sanctioned plan already covers the extra floor, or what a revised approval needs.',
+          'Run the cost again before phase two: rates and your finish choices may have changed.',
+        ],
       },
       {
         heading: 'What a per-floor rate leaves out',
@@ -227,7 +337,7 @@ export const COST_BLOG_ARTICLES = [
     cluster: 'materials-cost',
     topicHubPath: '/construction-materials',
     datePublished: '2026-11-02',
-    dateModified: '2026-11-21',
+    dateModified: '2026-12-06',
     readingTime: '6 min read',
     hero: {
       eyebrow: 'Construction cost guide',
@@ -267,6 +377,28 @@ export const COST_BLOG_ARTICLES = [
         },
       },
       {
+        heading: 'One floor, or a ground floor now and a second 2BHK later',
+        paragraphs: [
+          `Many families build a 2BHK on the ground floor and add a second unit above when funds allow, either for a growing family or to rent out. In our model the upper floor costs about ${100 - GROUND_ONLY_PERCENT}% of the ground floor, because site preparation and foundation (${GROUND_ONLY_PERCENT}% of a single-storey cost) are paid once.`,
+          `At standard finish, a 900 sq ft ground floor costs ${costRange(900, 'standard')} and a matching 900 sq ft 2BHK above it adds ${costRange(900, 'standard', UPPER_FLOOR_FACTOR)}. That only holds if the foundation, columns and staircase were designed for two floors from the start, so tell your engineer before work begins.`,
+        ],
+      },
+      {
+        heading: '900 sq ft 2BHK cost in three cities',
+        paragraphs: [
+          `The band above runs from the cheapest to the most expensive city. Here is a 900 sq ft 2BHK at each finish in the city with the lowest standard rate we track (${REF_CITIES.low}), one in the middle of the range (${REF_CITIES.mid}) and the highest (${REF_CITIES.high}).${REF_BENCHMARK_NOTE}`,
+        ],
+        table: {
+          columns: ['City', 'Basic', 'Standard', 'Premium'],
+          rows: [REF_CITIES.low, REF_CITIES.mid, REF_CITIES.high].map((city) => [
+            city,
+            cityCost(city, 900, 'basic'),
+            cityCost(city, 900, 'standard'),
+            cityCost(city, 900, 'premium'),
+          ]),
+        },
+      },
+      {
         heading: 'Not included in these numbers',
         paragraphs: ['Add these on top of the construction estimate.'],
         bullets: [
@@ -300,12 +432,12 @@ export const COST_BLOG_ARTICLES = [
     path: '/blog/30x40-house-construction-cost',
     title: '30x40 house construction cost in India (2026)',
     description:
-      'Construction cost for a 30x40 (1,200 sq ft) plot in 2026: ground floor and G+1 budgets by finish, how setbacks change built-up area, and what to add on top.',
+      'Construction cost for a 30x40 (1,200 sq ft) plot in 2026: ground floor and G+1 budgets by finish, a worked city example, what is excluded and how to save.',
     cluster: 'materials-cost',
     topicHubPath: '/construction-materials',
     datePublished: '2026-11-02',
-    dateModified: '2026-11-21',
-    readingTime: '5 min read',
+    dateModified: '2026-12-06',
+    readingTime: '8 min read',
     hero: {
       eyebrow: 'Construction cost guide',
       stat: `${costRange(1000, 'standard')} ground floor`,
@@ -315,19 +447,81 @@ export const COST_BLOG_ARTICLES = [
       {
         heading: 'A 30x40 plot is 1,200 sq ft — but you build less per floor',
         paragraphs: [
-          'A 30x40 site measures 1,200 sq ft (about 133 gaj). Local building bye-laws require front, rear and side setbacks, so the built-up area per floor is usually lower. We use about 1,000 sq ft per floor for budgeting.',
-          'Setbacks and the permitted FAR differ by city and plot width. Check your sanctioned plan before you finalise the budget.',
+          `A 30x40 site measures 1,200 sq ft. In other units that is ${plotInUnits(1200)}, which is how plot dealers in different parts of India may quote the same site.`,
+          'Local building bye-laws require front, rear and side setbacks, so the built-up area per floor is usually lower than the plot area. We use about 1,000 sq ft per floor for budgeting.',
+          'Setbacks and the permitted FAR differ by city and plot width. Check your sanctioned plan before you finalise the budget, because every 100 sq ft you gain or lose moves the cost by the same rate per sq ft.',
         ],
       },
       {
+        heading: 'How the cost of a 30x40 house is worked out',
+        paragraphs: [
+          'Contractors price a house on built-up area, not plot area. The estimate is simply built-up area per floor × the per sq ft rate for your city and finish, added up for each floor.',
+          'Built-up area includes walls, the staircase and balconies, so it is usually 15–20% more than the carpet area you walk on. The finish tier decides the rate. This table shows the 2026 range across the cities we track and what each tier usually means.',
+        ],
+        table: tierTable(),
+      },
+      {
         heading: '30x40 house cost by finish',
-        paragraphs: [`${RATE_NOTE}`],
+        paragraphs: [
+          `Each cell multiplies about 1,000 sq ft per floor by the lowest and highest city rate for that finish. ${RATE_NOTE}`,
+        ],
         table: plotCostTable(1000),
+      },
+      {
+        heading: 'Worked example: the same 30x40 house in three cities',
+        paragraphs: [
+          `The band above is wide because city rates differ. Here is the same 1,000 sq ft per floor, standard-finish house priced in the city with the lowest standard rate we track (${REF_CITIES.low}), a city in the middle of the range (${REF_CITIES.mid}) and the city with the highest rate (${REF_CITIES.high}).${REF_BENCHMARK_NOTE}`,
+          `The ground floor is area × rate. For G+1, the upper floor is priced at ${100 - GROUND_ONLY_PERCENT}% of the ground floor, as explained in the next section. Open the construction cost calculator to run your own city, area and finish.`,
+        ],
+        table: cityExampleTable(1000),
+      },
+      {
+        heading: 'Ground floor only or G+1 on a 30x40 plot',
+        paragraphs: [
+          `In our stage-wise model, site preparation and foundation are ${GROUND_ONLY_PERCENT}% of a single-storey build. They are paid once, so as a planning estimate an upper floor costs about ${100 - GROUND_ONLY_PERCENT}% of the ground floor at the same finish.`,
+          `That makes G+1 the cheaper way to add space on a 30x40 plot: across both floors the average works out to about ${G1_AVERAGE_PERCENT}% of the ground-floor rate per sq ft. At standard finish, G+1 on 1,000 sq ft per floor costs ${multiFloorRange([[1000, 1], [1000, UPPER_FLOOR_FACTOR]], 'standard')}, against ${costRange(1000, 'standard')} for the ground floor alone.`,
+          'If you build only the ground floor now, design the foundation, columns and staircase for the final number of floors from day one. Strengthening a foundation later costs far more than building it right the first time.',
+        ],
+      },
+      {
+        heading: 'Where the money goes on a 30x40 house',
+        paragraphs: [
+          `This splits a 1,000 sq ft standard-finish ground floor by construction stage. The RCC structure and the foundation together take ${STRUCTURE_FOUNDATION_PERCENT}% of the budget, which is why steel and cement prices matter most during those stages.`,
+        ],
+        table: stageCostTable(1000),
+      },
+      {
+        heading: 'What the estimate includes and what to add',
+        paragraphs: [
+          'Per sq ft rates cover the civil structure, basic electrical and plumbing, doors and windows, basic flooring, paint and labour. Budget separately for the items below.',
+        ],
+        bullets: [
+          'The plot itself, with its stamp duty and registration. Use the stamp duty calculator for your state.',
+          'Building plan approval and municipal fees, and water, sewer and electricity connections.',
+          'Interiors such as a modular kitchen, wardrobes and false ceiling. NoBroker Interiors (Aug 2026) quotes ₹8–13 lakh for a full 2BHK interior in a metro.',
+          'Compound wall, gate, borewell, sump and overhead tank.',
+          'A 10% contingency for price changes and site surprises.',
+        ],
       },
       {
         heading: 'Typical layouts on 30x40',
         paragraphs: [
           'A ground floor of about 1,000 sq ft fits a comfortable 2BHK with parking in the front setback. G+1 gives a 3BHK or two independent 2BHK units — a common choice when one floor is rented out.',
+          'If you plan to rent one floor, give it its own entrance and staircase in the first design. Adding them later eats into the rooms on both floors.',
+        ],
+      },
+      {
+        heading: 'Ways to bring the cost down without cutting safety',
+        paragraphs: [
+          'The rate per sq ft is only one lever. These choices lower the total without touching the structure.',
+        ],
+        bullets: [
+          'Keep the plan a simple rectangle. Every extra corner adds wall, plaster and paint.',
+          'Stack bathrooms and the kitchen over each other so plumbing runs in one shaft.',
+          'Use standard door and window sizes, which are cheaper and quicker to replace.',
+          'Work out material quantities first with the material calculator, so you can check a contractor’s quantities line by line.',
+          'Freeze the drawings before work starts. Changes after the slab is cast are the most common cause of overruns.',
+          'Spend on the foundation, steel and waterproofing; save on finishes you can upgrade later.',
         ],
       },
     ],
@@ -338,24 +532,40 @@ export const COST_BLOG_ARTICLES = [
       },
       {
         q: 'How many sq ft is a 30x40 site?',
-        a: '1,200 sq ft, or about 133 square yards (gaj).',
+        a: `1,200 sq ft, which is ${plotInUnits(1200)}.`,
+      },
+      {
+        q: 'How much does a 30x40 G+1 house cost at basic finish?',
+        a: `About ${multiFloorRange([[1000, 1], [1000, UPPER_FLOOR_FACTOR]], 'basic')} for 1,000 sq ft per floor, using ${rateRange('basic')} and pricing the upper floor at ${100 - GROUND_ONLY_PERCENT}% of the ground floor.`,
+      },
+      {
+        q: `What does a 30x40 house cost in ${REF_CITIES.mid}?`,
+        a: `At ${REF_CITIES.mid}'s standard rate of ${rupees(CITY_RATES[REF_CITIES.mid].standard)}/sq ft, the ground floor costs about ${cityCost(REF_CITIES.mid, 1000, 'standard')} and G+1 about ${lakh(g1Cost(REF_CITIES.mid, 1000, 'standard'))}.`,
+      },
+      {
+        q: 'Does the 30x40 cost include the plot, approvals and interiors?',
+        a: 'No. The figures are civil construction only. Add the plot with its stamp duty and registration, plan approval fees, utility connections, interiors and a 10% contingency.',
+      },
+      {
+        q: 'Is it cheaper to build G+1 than a larger ground floor?',
+        a: `Per sq ft, yes. Site preparation and foundation (${GROUND_ONLY_PERCENT}% of a single-storey cost) are paid once, so the upper floor costs about ${100 - GROUND_ONLY_PERCENT}% of the ground floor. On a 30x40 plot, setbacks also limit how large the ground floor can be.`,
       },
     ],
-    relatedTools: ['/construction-cost-calculator', '/plot-converter', '/vastu-checker'],
-    relatedArticles: ['30x40-house-plan', '30x50-house-construction-cost', 'construction-cost-per-floor'],
-    sources: [PLOTRAI_RATES_SOURCE],
+    relatedTools: ['/construction-cost-calculator', '/material-calculator', '/plot-converter', '/stamp-duty-calculator', '/vastu-checker'],
+    relatedArticles: ['30x40-house-plan', '30x50-house-construction-cost', 'construction-cost-per-floor', '2bhk-3bhk-interior-cost'],
+    sources: [PLOTRAI_RATES_SOURCE, NOBROKER_INTERIOR_SOURCE],
   },
   {
     slug: '30x50-house-construction-cost',
     path: '/blog/30x50-house-construction-cost',
     title: '30x50 house construction cost in India (2026)',
     description:
-      'Construction cost for a 30x50 (1,500 sq ft) plot in 2026: ground floor and G+1 budgets by finish, setback impact on built-up area, and common layouts.',
+      'Construction cost for a 30x50 (1,500 sq ft) plot in 2026: ground floor and G+1 budgets by finish, a worked city example, labour share and ways to save.',
     cluster: 'materials-cost',
     topicHubPath: '/construction-materials',
     datePublished: '2026-11-02',
-    dateModified: '2026-11-21',
-    readingTime: '5 min read',
+    dateModified: '2026-12-06',
+    readingTime: '8 min read',
     hero: {
       eyebrow: 'Construction cost guide',
       stat: `${costRange(1250, 'standard')} ground floor`,
@@ -365,18 +575,93 @@ export const COST_BLOG_ARTICLES = [
       {
         heading: 'A 30x50 plot is 1,500 sq ft',
         paragraphs: [
-          'A 30x50 site measures 1,500 sq ft (about 167 gaj). After setbacks, about 1,250 sq ft per floor is a reasonable budgeting figure, but your sanctioned plan decides the real number.',
+          `A 30x50 site measures 1,500 sq ft, or ${plotInUnits(1500)}. It is a quarter larger than a 30x40 plot, and that extra depth is what lets a 3BHK fit on one floor.`,
+          'After front, rear and side setbacks, about 1,250 sq ft per floor is a reasonable budgeting figure. Your sanctioned plan decides the real number, so replace 1,250 with the built-up area on your drawing as soon as you have it.',
         ],
       },
       {
+        heading: 'How the cost of a 30x50 house is worked out',
+        paragraphs: [
+          'The estimate is built-up area per floor × the per sq ft rate for your city and finish, added up for each floor. Contractors quote on built-up area, which includes walls, the staircase and balconies.',
+          'The finish tier sets the rate. This table shows the 2026 range across the cities we track and the specification each tier usually covers.',
+        ],
+        table: tierTable(),
+      },
+      {
         heading: '30x50 house cost by finish',
-        paragraphs: [`${RATE_NOTE}`],
+        paragraphs: [
+          `Each cell multiplies about 1,250 sq ft per floor by the lowest and highest city rate for that finish. ${RATE_NOTE}`,
+        ],
         table: plotCostTable(1250),
+      },
+      {
+        heading: 'Worked example: the same 30x50 house in three cities',
+        paragraphs: [
+          `Here is a 1,250 sq ft per floor, standard-finish house priced at the lowest standard rate we track (${REF_CITIES.low}), a city in the middle of the range (${REF_CITIES.mid}) and the highest (${REF_CITIES.high}). The gap between the first and last rows is the reason to price your own city rather than a national average.${REF_BENCHMARK_NOTE}`,
+        ],
+        table: cityExampleTable(1250),
+      },
+      {
+        heading: 'Ground floor only or G+1 on a 30x50 plot',
+        paragraphs: [
+          `Site preparation and foundation are ${GROUND_ONLY_PERCENT}% of a single-storey build in our model and are paid only once. As a planning estimate the upper floor costs about ${100 - GROUND_ONLY_PERCENT}% of the ground floor, so across both floors the average is about ${G1_AVERAGE_PERCENT}% of the ground-floor rate per sq ft.`,
+          `At standard finish, G+1 on 1,250 sq ft per floor (2,500 sq ft in all) costs ${multiFloorRange([[1250, 1], [1250, UPPER_FLOOR_FACTOR]], 'standard')}. Building only the ground floor now costs ${costRange(1250, 'standard')}, but design the foundation for the upper floor from the start.`,
+        ],
+      },
+      {
+        heading: '30x50 against 30x40: what the extra land costs to build on',
+        paragraphs: [
+          `Using our budgeting figures, a 30x50 plot gives about 250 sq ft more built-up area per floor than a 30x40 plot (1,250 against 1,000). At standard finish, those 250 sq ft add ${costRange(250, 'standard')} per floor.`,
+        ],
+        table: {
+          columns: ['Standard finish', '30x40 (1,000 sq ft/floor)', '30x50 (1,250 sq ft/floor)'],
+          rows: [
+            ['Ground floor', costRange(1000, 'standard'), costRange(1250, 'standard')],
+            [
+              'G+1',
+              multiFloorRange([[1000, 1], [1000, UPPER_FLOOR_FACTOR]], 'standard'),
+              multiFloorRange([[1250, 1], [1250, UPPER_FLOOR_FACTOR]], 'standard'),
+            ],
+          ],
+        },
+      },
+      {
+        heading: 'Where the money goes, and the labour share',
+        paragraphs: [
+          `The table splits a 1,250 sq ft standard-finish ground floor by stage. The RCC structure and the foundation together take ${STRUCTURE_FOUNDATION_PERCENT}% of the budget.`,
+          `JK Cement (23 Dec 2025) puts labour at about a quarter to 30% of the total cost. Applied to our standard rate band, that is roughly ${labourRateRange('standard')}, or ${rangeOf(labourPerSqft('standard').low * 1250, labourPerSqft('standard').high * 1250)} on a 1,250 sq ft floor. Ask contractors to show material and labour separately so you can compare quotes.`,
+        ],
+        table: stageCostTable(1250),
+      },
+      {
+        heading: 'What the estimate includes and what to add',
+        paragraphs: [
+          'Per sq ft rates cover the civil structure, basic electrical and plumbing, doors and windows, basic flooring, paint and labour. These are extra.',
+        ],
+        bullets: [
+          'The plot, with its stamp duty and registration.',
+          'Plan approval, municipal fees and utility connections.',
+          'Interiors. NoBroker Interiors (Aug 2026) quotes ₹7–11 lakh for a basic 3BHK package and ₹12–19 lakh for a balanced one.',
+          'Compound wall, gate, borewell, sump and overhead tank.',
+          'A 10% contingency for price changes and site surprises.',
+        ],
       },
       {
         heading: 'Typical layouts on 30x50',
         paragraphs: [
-          'About 1,250 sq ft per floor fits a 3BHK on the ground floor, or a 2BHK plus a home office. G+1 is a popular duplex size for a single family.',
+          'About 1,250 sq ft per floor fits a 3BHK on the ground floor, or a 2BHK plus a home office. G+1 is a popular duplex size for a single family, or a ground-floor home with a rentable 2BHK upstairs.',
+          'Test the layout in 3D before you freeze it. Moving a wall on paper is free; moving it after the slab is cast is not.',
+        ],
+      },
+      {
+        heading: 'Ways to bring the cost down without cutting safety',
+        paragraphs: ['These choices lower the total without weakening the structure.'],
+        bullets: [
+          'Keep the footprint a simple rectangle and stack wet areas over each other.',
+          'Get quantities from the material calculator before you compare contractor quotes.',
+          'Tie payments to finished stages (foundation, slab, brickwork, plaster) rather than dates.',
+          'Lock the drawings before work starts and keep changes on paper.',
+          'Put money into the foundation, steel and waterproofing; phase decorative finishes and interiors.',
         ],
       },
     ],
@@ -387,12 +672,35 @@ export const COST_BLOG_ARTICLES = [
       },
       {
         q: 'How many sq ft is a 30x50 site?',
-        a: '1,500 sq ft, or about 167 square yards (gaj).',
+        a: `1,500 sq ft, which is ${plotInUnits(1500)}.`,
+      },
+      {
+        q: 'What is the cost of a 30x50 duplex (G+1)?',
+        a: `About ${multiFloorRange([[1250, 1], [1250, UPPER_FLOOR_FACTOR]], 'basic')} at basic finish, ${multiFloorRange([[1250, 1], [1250, UPPER_FLOOR_FACTOR]], 'standard')} at standard and ${multiFloorRange([[1250, 1], [1250, UPPER_FLOOR_FACTOR]], 'premium')} at premium, for 1,250 sq ft per floor.`,
+      },
+      {
+        q: `What does a 30x50 house cost in ${REF_CITIES.mid}?`,
+        a: `At ${REF_CITIES.mid}'s standard rate of ${rupees(CITY_RATES[REF_CITIES.mid].standard)}/sq ft, the ground floor costs about ${cityCost(REF_CITIES.mid, 1250, 'standard')} and G+1 about ${lakh(g1Cost(REF_CITIES.mid, 1250, 'standard'))}.`,
+      },
+      {
+        q: 'How much more does a 30x50 house cost than a 30x40 house?',
+        a: `With 1,250 against 1,000 sq ft per floor, the extra 250 sq ft adds ${costRange(250, 'standard')} per floor at standard finish.`,
+      },
+      {
+        q: 'How much of the cost is labour?',
+        a: `JK Cement puts labour at about a quarter to 30% of total cost. On our standard rate band that is ${labourRateRange('standard')}.`,
       },
     ],
-    relatedTools: ['/construction-cost-calculator', '/plot-converter', '/floor-plan-3d'],
-    relatedArticles: ['30x40-house-construction-cost', 'duplex-house-design', 'construction-cost-per-floor'],
-    sources: [PLOTRAI_RATES_SOURCE],
+    relatedTools: ['/construction-cost-calculator', '/material-calculator', '/plot-converter', '/floor-plan-3d', '/stamp-duty-calculator'],
+    relatedArticles: ['30x40-house-construction-cost', 'duplex-house-design', 'construction-cost-per-floor', 'labour-cost-house-construction-per-sq-ft'],
+    sources: [
+      PLOTRAI_RATES_SOURCE,
+      NOBROKER_INTERIOR_SOURCE,
+      {
+        label: 'JK Cement — house construction cost in India (23 Dec 2025)',
+        url: 'https://www.jkcement.com/blog/construction-budgeting/house-construction-cost-india/',
+      },
+    ],
   },
   {
     slug: '2bhk-3bhk-interior-cost',
@@ -403,7 +711,7 @@ export const COST_BLOG_ARTICLES = [
     cluster: 'materials-cost',
     topicHubPath: '/construction-materials',
     datePublished: '2026-11-02',
-    dateModified: '2026-11-21',
+    dateModified: '2026-12-06',
     readingTime: '6 min read',
     hero: {
       eyebrow: 'Interior cost guide',
@@ -453,9 +761,24 @@ export const COST_BLOG_ARTICLES = [
         ],
       },
       {
+        heading: 'Interiors next to the construction budget',
+        paragraphs: [
+          `If you are building rather than buying, interiors sit on top of the construction cost. For scale: a 900 sq ft 2BHK costs ${costRange(900, 'standard')} to build at standard finish across the cities we track, and a 1,400 sq ft 3BHK costs ${costRange(1400, 'standard')}. The interior figures above are a separate budget on top of those.`,
+          'Plan both together. Kitchen plumbing, electrical points for appliances and false-ceiling lighting are cheaper to place during construction than to move afterwards.',
+        ],
+        table: {
+          columns: ['Home', 'Construction, standard finish', 'Interior (NoBroker, metro or package)'],
+          rows: [
+            ['2BHK, 900 sq ft', costRange(900, 'standard'), '₹8–13 lakh (metro)'],
+            ['3BHK, 1,400 sq ft', costRange(1400, 'standard'), '₹7–28 lakh (basic to luxury)'],
+          ],
+        },
+      },
+      {
         heading: 'Where to save without regret',
         paragraphs: [
           'Spend on the kitchen and wardrobes, which are hard to redo. Save on decorative false ceilings, feature walls and loose furniture, which you can add later.',
+          'Ask for a room-wise quote and decide room by room. A simple ceiling in the bedrooms and a feature ceiling only in the living room keeps the look without paying for it everywhere.',
         ],
       },
     ],
@@ -495,7 +818,7 @@ export const COST_BLOG_ARTICLES = [
     cluster: 'property-buyer',
     topicHubPath: '/property-buyer-guide',
     datePublished: '2026-11-02',
-    dateModified: '2026-11-21',
+    dateModified: '2026-12-06',
     readingTime: '6 min read',
     hero: {
       eyebrow: 'Property buyer guide',
@@ -535,6 +858,34 @@ export const COST_BLOG_ARTICLES = [
           'Under the Income Tax Act, deductions for home loan interest (Section 24(b)) and principal (Section 80C) relate to a house property. Buying an empty plot alone does not create a house property, so there is no deduction while the land stays vacant.',
           'Once a house is built on the plot, the Income Tax Department allows interest of up to ₹2,00,000 a year on a self-occupied house, provided the loan was for acquisition or construction and the construction is completed within 5 years. Interest paid before completion is deductible in five equal yearly instalments, starting from the year construction is completed.',
           'New tax regime: the Income Tax Department’s New vs Old Regime FAQ states that interest on a self-occupied property is not deductible under Section 115BAC. Confirm with your tax adviser which regime suits you before relying on the deduction.',
+        ],
+      },
+      {
+        heading: 'How the construction money is used, stage by stage',
+        paragraphs: [
+          'In a composite plot + construction loan, the construction amount is usually released in stages as work progresses, after the lender checks the site. Your lender sets the actual stages and the documents it needs for each release.',
+          'To plan your own cash flow, it helps to know roughly how much of the build each stage takes. This table uses the stage-wise split from our construction cost calculator, with a running total. It is our cost model, not a lender rule.',
+        ],
+        table: {
+          columns: ['Stage', 'Share of build cost', 'Running total'],
+          rows: STAGES.map((s, i) => [
+            s.label,
+            `${s.percent}%`,
+            `${STAGES.slice(0, i + 1).reduce((sum, st) => sum + st.percent, 0)}%`,
+          ]),
+        },
+      },
+      {
+        heading: 'Budget the whole project before you apply',
+        paragraphs: [
+          `A lender looks at the plot price and the construction estimate together, so work out both first. As a reference, a 1,000 sq ft ground floor costs ${costRange(1000, 'standard')} to build at standard finish across the cities we track, and an upper floor about ${100 - GROUND_ONLY_PERCENT}% of that.`,
+          'Then add the items that usually come from your own pocket rather than the loan.',
+        ],
+        bullets: [
+          'Stamp duty and registration on the plot purchase, which depend on your state.',
+          'The share of the plot price the lender does not fund.',
+          'Plan approval fees and utility connections.',
+          'A contingency of about 10% of the construction estimate for price changes.',
         ],
       },
     ],

@@ -52,7 +52,7 @@ import {
   calculateHomeBuyingCost,
   type PropertyStage,
 } from '#/lib/home-buying-cost'
-import type { StampDutyGender } from '#/lib/stamp-duty'
+import { registrationPercentFor, type StampDutyGender } from '#/lib/stamp-duty'
 
 const PATH = '/home-buying-cost-calculator'
 
@@ -125,6 +125,7 @@ function HomeBuyingCostCalculatorPage() {
       calculateHomeBuyingCost({
         propertyValue,
         rate,
+        state: stateName,
         gender,
         stage,
         brokeragePercent: parseNumber(brokeragePercent),
@@ -144,6 +145,7 @@ function HomeBuyingCostCalculatorPage() {
       propertyValue,
       rate,
       stage,
+      stateName,
       tenure,
     ],
   )
@@ -391,12 +393,12 @@ function HomeBuyingCostCalculatorPage() {
             <TableBody>
               <ChargeRow
                 label="Stamp duty"
-                rate={`${result.stampDutyPercent}%`}
+                rate={`${Number(result.stampDutyPercent.toFixed(2))}%`}
                 value={result.stampDutyAmount}
               />
               <ChargeRow
                 label="Registration"
-                rate={`${rate.registration}%`}
+                rate={`${registrationPercentFor(stateName, rate, gender)}%`}
                 value={result.registrationAmount}
               />
               <ChargeRow

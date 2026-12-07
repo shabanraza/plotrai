@@ -22,8 +22,11 @@ import {
   getStateEntry,
   buildStateFaqs,
   buildStateMeta,
+  buildStateInsights,
 } from '#/data/state-stamp-duty-content'
+import { exampleRows, inr, valueLabel } from '#/data/stamp-duty-insights'
 import { STAMP_DUTY_LAST_UPDATED } from '#/data/stamp-duty-rates'
+import { registrationPercentFor } from '#/lib/stamp-duty'
 import { getArticleLinkItem } from '#/data/blog-content'
 import { softwareAppLd, faqPageLd } from '#/lib/seo'
 
@@ -85,6 +88,9 @@ function StateStampDutyPage() {
   const r = entry.default
   const faqs = buildStateFaqs(content)
   const womenSavings = r.male - r.female
+  const regFemale = registrationPercentFor(entry.state, r, 'female')
+  const examples = exampleRows(entry)
+  const insights = buildStateInsights(content)
 
   // Other states for cross-linking — show 6 alphabetically nearest
   const otherStates = STATE_CONTENT.filter((s) => s.slug !== content.slug).slice(0, 8)
@@ -102,7 +108,9 @@ function StateStampDutyPage() {
       variant="single-column"
       showAd
       footnote={
-        content.rateSources
+        content.lastVerified
+          ? `Last verified: ${content.lastVerified}, against the sources listed on this page. Always cross-check with the local sub-registrar office before legal documents.`
+          : content.rateSources
           ? `Rates checked ${STAMP_DUTY_LAST_UPDATED} against the published sources listed on this page; ${content.displayName} does not publish a rate table online. Always cross-check with the local sub-registrar office before legal documents.`
           : `Rates last refreshed ${STAMP_DUTY_LAST_UPDATED} from ${content.igrPortal?.label ?? 'state IGR portal'}. Always cross-check with the local sub-registrar office before legal documents.`
       }
@@ -138,9 +146,9 @@ function StateStampDutyPage() {
                     )}
                   </TableCell>
                   <TableCell className="text-right tabular-nums">{r.female}%</TableCell>
-                  <TableCell className="text-right tabular-nums">{r.registration}%</TableCell>
+                  <TableCell className="text-right tabular-nums">{regFemale}%</TableCell>
                   <TableCell className="text-right tabular-nums font-semibold">
-                    {(r.female + r.registration).toFixed(2)}%
+                    {(r.female + regFemale).toFixed(2)}%
                   </TableCell>
                 </TableRow>
                 <TableRow>
@@ -190,6 +198,41 @@ function StateStampDutyPage() {
             </div>
           </ToolSection>
         )}
+
+        <ToolSection
+          label="What you pay at common prices"
+          description={`Stamp duty plus registration in ${content.displayName}, worked out with the same rules as our stamp duty calculator.`}
+        >
+          <div className="flex flex-col gap-4">
+            <div className="overflow-x-auto">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Property value</TableHead>
+                    <TableHead className="text-right">Male</TableHead>
+                    <TableHead className="text-right">Female</TableHead>
+                    <TableHead className="text-right">Joint</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {examples.map((row) => (
+                    <TableRow key={row.value}>
+                      <TableCell className="font-medium">{valueLabel(row.value)}</TableCell>
+                      <TableCell className="text-right tabular-nums">{inr(row.male.total)}</TableCell>
+                      <TableCell className="text-right tabular-nums">{inr(row.female.total)}</TableCell>
+                      <TableCell className="text-right tabular-nums">{inr(row.joint.total)}</TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </div>
+            <div className="flex max-w-[68ch] flex-col gap-3 text-base leading-relaxed text-[var(--foreground)]/80">
+              {insights.map((p, i) => (
+                <p key={i}>{p}</p>
+              ))}
+            </div>
+          </div>
+        </ToolSection>
 
         <ToolSection number="03" label="Run a custom calculation">
           <div className="flex flex-col gap-4 rounded-xl bg-[var(--muted)] p-5 sm:flex-row sm:items-center sm:justify-between">
@@ -259,17 +302,21 @@ function StateStampDutyPage() {
             <p>
               Rates on this page were checked against:{' '}
               {content.rateSources.map((s, i) => (
-                <span key={s.url}>
+                <span key={s.label}>
                   {i > 0 && ', '}
-                  <a
-                    href={s.url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1 text-[var(--brand)] hover:underline"
-                  >
-                    {s.label}
-                    <ExternalLink className="size-3" />
-                  </a>
+                  {s.url ? (
+                    <a
+                      href={s.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 text-[var(--brand)] hover:underline"
+                    >
+                      {s.label}
+                      <ExternalLink className="size-3" />
+                    </a>
+                  ) : (
+                    s.label
+                  )}
                 </span>
               ))}
             </p>

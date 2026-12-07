@@ -48,11 +48,12 @@ describe('state stamp duty pages', () => {
     for (const slug of ['uttarakhand', 'jharkhand', 'jammu-kashmir', 'chhattisgarh']) {
       const content = STATE_CONTENT.find((s) => s.slug === slug)
       expect(content?.rateSources?.length, slug).toBeGreaterThan(0)
-      for (const s of content?.rateSources ?? []) expect(s.url).toMatch(/^https:\/\//)
+      for (const s of content?.rateSources ?? []) if (s.url) expect(s.url).toMatch(/^https:\/\//)
+      expect(content?.rateSources?.some((s) => s.url), slug).toBe(true)
     }
   })
 
-  it('applies the Uttarakhand ₹25,000 registration cap', () => {
+  it('applies the Uttarakhand ₹50,000 registration cap (16 Nov 2025 notification)', () => {
     const rate = getStateEntry('Uttarakhand')!.default
     const result = calculateStampDuty({
       propertyValue: 5_000_000,
@@ -61,6 +62,6 @@ describe('state stamp duty pages', () => {
       loanLtvPercent: 0,
     })
     expect(result.stampDutyAmount).toBe(250_000)
-    expect(result.registrationAmount).toBe(25_000)
+    expect(result.registrationAmount).toBe(50_000)
   })
 })

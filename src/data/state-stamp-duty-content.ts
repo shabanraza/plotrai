@@ -1,5 +1,7 @@
 import { STAMP_DUTY, type StateEntry } from './stamp-duty-rates'
+import { buildStateInsights as insightsFor, chargesFor, inr } from './stamp-duty-insights'
 import type { FaqItem } from '#/lib/seo'
+import { registrationPercentFor } from '#/lib/stamp-duty'
 
 /**
  * Programmatic SEO content for state-level stamp-duty pages.
@@ -19,8 +21,10 @@ export interface StateContent {
   igrPortal?: { label: string; url: string }
   /** State-specific extra context paragraphs */
   extraContext?: ReadonlyArray<string>
-  /** Published sources the rates were checked against, shown on the page. */
-  rateSources?: ReadonlyArray<{ label: string; url: string }>
+  /** Published sources the rates were checked against, shown on the page (url omitted when none is public). */
+  rateSources?: ReadonlyArray<{ label: string; url?: string }>
+  /** When the rates and rules were last verified against those sources, shown in the footnote. */
+  lastVerified?: string
 }
 
 export const STATE_CONTENT: ReadonlyArray<StateContent> = [
@@ -43,9 +47,10 @@ export const STATE_CONTENT: ReadonlyArray<StateContent> = [
       url: 'https://kaverionline.karnataka.gov.in',
     },
     extraContext: [
-      'Karnataka uses a slab-based rate: 2% for properties below ₹21 lakh, 3% between ₹21–45 lakh, and 5% above ₹45 lakh. There is no gender-based concession in Karnataka — male and female buyers pay the same rate.',
-      'BBMP areas of Bangalore and major urban cities are subject to the full slab rate plus a 1% registration fee.',
+      'Karnataka charges 5% stamp duty and, from 31 Aug 2025, a 2% registration fee (it was 1%). There is no concession for women: men, women and joint buyers pay the same rate.',
+      'Reduced rates of 2% (under ₹20 lakh) and 3% (up to ₹45 lakh) were brought in for first registration of apartments in 2020–21. Confirm on the Kaveri portal that they still apply. The figures on this page use the 5% rate.',
     ],
+    lastVerified: 'Dec 2026',
   },
   {
     slug: 'delhi',
@@ -82,9 +87,16 @@ export const STATE_CONTENT: ReadonlyArray<StateContent> = [
     displayName: 'Uttar Pradesh',
     igrPortal: { label: 'IGRSUP', url: 'https://igrsup.gov.in' },
     extraContext: [
-      'Uttar Pradesh offers a flat ₹10,000 rebate for female buyers, which translates to a roughly 1% concession on properties below ₹10 lakh and a smaller percentage above. This is in addition to the lower 6% rate (vs 7% for male buyers).',
-      'Noida, Greater Noida, and Ghaziabad fall under the standard UP rate of 7%/6% + 1% registration.',
+      'Women buyers get 1% off stamp duty on property worth up to ₹1 crore (UP cabinet decision, July 2025), so a woman buying in her own name pays 6% instead of 7%. Whether joint ownership with a man qualifies, and how property above ₹1 crore is treated, is decided at the sub-registrar office. Check before you register. This page uses 7% for joint buyers and for women above ₹1 crore.',
+      'Lucknow, Noida, Greater Noida and Ghaziabad follow the standard UP rates, with a 1% registration fee and no cap.',
     ],
+    rateSources: [
+      {
+        label: 'All India Radio News: UP cabinet approves 1% stamp duty exemption for women on property up to ₹1 crore (22 Jul 2025)',
+        url: 'https://www.newsonair.gov.in/up-cabinet-approves-1-stamp-duty-exemption-for-women-on-property-worth-up-to-1-crore-rupees',
+      },
+    ],
+    lastVerified: 'Dec 2026',
   },
   {
     slug: 'west-bengal',
@@ -130,9 +142,15 @@ export const STATE_CONTENT: ReadonlyArray<StateContent> = [
     displayName: 'Haryana',
     igrPortal: { label: 'JAMABANDI Haryana', url: 'https://jamabandi.nic.in' },
     extraContext: [
-      'Haryana caps registration charges at ₹50,000 in urban areas, regardless of property value. This makes large transactions in Gurgaon and Faridabad significantly cheaper than other tier-1 markets where registration scales with value.',
-      'Female buyers get a 2% concession (5% vs 7% for males).',
+      'In urban areas Haryana charges 7% stamp duty for men, 5% for women and 6% for joint buyers. In rural areas the rates are 5%, 3% and 4%. The figures on this page use the urban rates.',
+      'The registration fee is a fixed amount by value bracket, topping out at ₹50,000 statewide, so large purchases in Gurgaon and Faridabad pay far less registration than in states where it scales with value. This page estimates it as 1% of the value, capped at ₹50,000.',
     ],
+    rateSources: [
+      {
+        label: 'Haryana revenue department (2018 fee schedule) — rates as last published; verify on the e-GRAS portal.',
+      },
+    ],
+    lastVerified: 'Dec 2026',
   },
   {
     slug: 'madhya-pradesh',
@@ -197,15 +215,16 @@ export const STATE_CONTENT: ReadonlyArray<StateContent> = [
       url: 'https://registration.uk.gov.in',
     },
     extraContext: [
-      'Uttarakhand charges 5% stamp duty for men and for joint male-female ownership. Women get a 25% concession (3.75%) on property valued up to ₹25 lakh; above ₹25 lakh the standard 5% applies.',
-      'The registration fee is 2% of the property value, capped at ₹25,000. Dehradun, Haridwar, Rishikesh and Haldwani follow the same statewide rates.',
+      'Uttarakhand charges 5% stamp duty for men and for joint male-female ownership. Women pay 3.75% on the first ₹25 lakh of the value and 5% on the rest, and a woman can use this concession twice in her lifetime.',
+      'The registration fee is 2% of the property value, capped at ₹50,000 (raised from ₹25,000 by the 16 Nov 2025 notification). Dehradun, Haridwar, Rishikesh and Haldwani follow the same statewide rates.',
     ],
     rateSources: [
       {
-        label: 'HomeFirst — Uttarakhand stamp duty (Aug 2026)',
-        url: 'https://homefirstindia.com/blog/article/stamp-duty-registration-charges-in-uttarakhand/',
+        label: 'Uttarakhand Stamp and Registration Department — notifications of 31 Jul 2017 and 16 Nov 2025',
+        url: 'https://registration.uk.gov.in/stampduty-registration-fee/',
       },
     ],
+    lastVerified: 'Dec 2026',
   },
   {
     slug: 'jharkhand',
@@ -243,15 +262,17 @@ export const STATE_CONTENT: ReadonlyArray<StateContent> = [
     state: 'Chhattisgarh',
     displayName: 'Chhattisgarh',
     extraContext: [
-      'Chhattisgarh charges 5% stamp duty for men and 4% for women and joint male-female buyers. The 4% registration fee is high compared with most states, so the total is 9% for men and 8% for women.',
-      'From FY 2026–27, property registered in a woman’s name gets a 50% reduction in the registration fee. Confirm on the state NGDRS portal or with the sub-registrar before registration.',
+      'Chhattisgarh charges 5% stamp duty for men and 4% for women and joint male-female buyers. The 4% registration fee is high compared with most states, so the total is 9% for men and 8% for joint buyers.',
+      'From FY 2026–27 (cabinet decision of 15 Apr 2026), a woman buying in her sole name gets 50% off the registration fee, paying 2% instead of 4%, so her total is 6%. Joint ownership treatment not confirmed; ask the sub-registrar. The figures on this page include the reduction for women sole buyers only.',
     ],
     rateSources: [
       {
         label: 'HomeFirst — Chhattisgarh stamp duty (Aug 2026)',
         url: 'https://homefirstindia.com/blog/article/stamp-duty-registration-charges-in-chhattisgarh/',
       },
+      { label: 'Chhattisgarh cabinet decision, 15 Apr 2026 (50% registration fee reduction for women)' },
     ],
+    lastVerified: 'Dec 2026',
   },
 ]
 
@@ -259,6 +280,12 @@ export const STATE_BY_SLUG = new Map(STATE_CONTENT.map((s) => [s.slug, s]))
 
 export function getStateEntry(stateName: string): StateEntry | undefined {
   return STAMP_DUTY.find((s) => s.state === stateName)
+}
+
+/** Computed, state-specific paragraphs (rank, women's saving in ₹, city differences, caps). */
+export function buildStateInsights(content: StateContent): ReadonlyArray<string> {
+  const entry = getStateEntry(content.state)
+  return entry ? insightsFor(entry, content.displayName) : []
 }
 
 export function getAllStateSlugs(): ReadonlyArray<string> {
@@ -282,15 +309,27 @@ export function buildStateMeta(content: StateContent): { title: string; descript
   const r = entry.default
   const name = content.displayName
   const hasConcession = r.female < r.male
+  const regMale = registrationPercentFor(entry.state, r, 'male')
+  const regFemale = registrationPercentFor(entry.state, r, 'female')
+  const sameRegistration = regMale === regFemale
 
-  const title = hasConcession
-    ? `Stamp Duty in ${name} 2026: ${r.male}%, ${r.female}% for Women + ${r.registration}% Registration · Plotr Ai`
-    : `Stamp Duty and Registration Charges in ${name} 2026: ${r.male}% + ${r.registration}% · Plotr Ai`
+  let title: string
+  if (hasConcession) {
+    // Where women also pay a different registration fee, one figure in the title would mislead.
+    const registration = sameRegistration ? ` + ${regMale}% Registration` : ''
+    title = `Stamp Duty in ${name} 2026: ${r.male}%, ${r.female}% for Women${registration} · Plotr Ai`
+  } else {
+    const registration = sameRegistration ? `: ${r.male}% + ${regMale}%` : `: ${r.male}%`
+    title = `Stamp Duty and Registration Charges in ${name} 2026${registration} · Plotr Ai`
+  }
 
   const rates = hasConcession
     ? `${r.male}% for men and ${r.female}% for women`
     : `${r.male}% for both men and women`
-  const description = `Stamp duty in ${name} in 2026 is ${rates}, plus ${r.registration}% registration charges. See joint-owner and city-wise rates, how the sale deed value is taxed, and a free calculator.`
+  const registrationCharges = sameRegistration
+    ? `${regMale}% registration charges`
+    : `${regMale}% registration charges (${regFemale}% for women)`
+  const description = `Stamp duty in ${name} in 2026 is ${rates}, plus ${registrationCharges}. Joint-owner and city-wise rates, sale deed rules and a free calculator.`
 
   return { title, description }
 }
@@ -300,6 +339,8 @@ export function buildStateFaqs(content: StateContent): ReadonlyArray<FaqItem> {
   if (!entry) return []
   const r = entry.default
   const womenSavings = r.male - r.female
+  const regMale = registrationPercentFor(entry.state, r, 'male')
+  const regFemale = registrationPercentFor(entry.state, r, 'female')
   const cityList =
     entry.cities && entry.cities.length > 0
       ? entry.cities.map((c) => c.city).join(', ')
@@ -307,14 +348,14 @@ export function buildStateFaqs(content: StateContent): ReadonlyArray<FaqItem> {
 
   const faqs: Array<FaqItem> = [
     {
-      q: `What are the stamp duty and registration charges in ${content.displayName} in 2026?`,
-      a: `In ${content.displayName}, male buyers pay ${r.male}% stamp duty + ${r.registration}% registration. Female buyers pay ${r.female}% stamp duty + ${r.registration}% registration. ${r.note ?? ''} Total transaction cost is ${(r.male + r.registration).toFixed(2)}% for male buyers and ${(r.female + r.registration).toFixed(2)}% for female buyers.`,
+      q: `How much are stamp duty and registration charges on property in ${content.displayName} in 2026?`,
+      a: `In ${content.displayName}, male buyers pay ${r.male}% stamp duty + ${regMale}% registration. Female buyers pay ${r.female}% stamp duty + ${regFemale}% registration. ${r.note ?? ''} Before any registration cap, the total is ${Number((r.male + regMale).toFixed(2))}% for male buyers and ${Number((r.female + regFemale).toFixed(2))}% for female buyers.`,
     },
     {
       q: `What is the stamp duty for women in ${content.displayName}?`,
       a:
         womenSavings > 0
-          ? `Yes, female buyers in ${content.displayName} get a ${womenSavings.toFixed(2)}% stamp duty concession (${r.female}% vs ${r.male}% for males). This discount usually applies when the property is registered in a woman's name or jointly with a woman as the primary owner.`
+          ? `Female buyers in ${content.displayName} pay ${r.female}% stamp duty against ${r.male}% for men, a ${Number(womenSavings.toFixed(2))}% concession, when the property is registered in a woman's name. Joint male-female ownership pays ${r.joint}% on this page.${r.note ? ` ${r.note}` : ''}`
           : `${content.displayName} does not have a separate stamp duty concession for female buyers; male and female buyers both pay ${r.male}%. Rules vary by state, so this is important to note for ${content.displayName}.`,
     },
     {
@@ -336,7 +377,21 @@ export function buildStateFaqs(content: StateContent): ReadonlyArray<FaqItem> {
     },
     {
       q: `How much stamp duty applies on a ₹1 crore flat in ${content.displayName}?`,
-      a: `For a ₹1 crore flat in ${content.displayName}, a male buyer pays ₹${(100 * r.male / 100).toLocaleString('en-IN')} lakh stamp duty + ₹${(100 * r.registration / 100).toLocaleString('en-IN')} lakh registration = ₹${((100 * (r.male + r.registration)) / 100).toLocaleString('en-IN')} lakh total. A female buyer pays ₹${((100 * (r.female + r.registration)) / 100).toLocaleString('en-IN')} lakh, saving about ₹${((100 * womenSavings) / 100).toFixed(1)} lakh where a concession applies.`,
+      a: (() => {
+        const male = chargesFor(entry, 'male', 10_000_000)
+        const female = chargesFor(entry, 'female', 10_000_000)
+        const saving = male.total - female.total
+        return `For a ₹1 crore flat in ${content.displayName}, a male buyer pays ${inr(male.stampDuty)} stamp duty + ${inr(male.registration)} registration = ${inr(male.total)} total. A female buyer pays ${inr(female.total)}${saving > 0 ? `, saving ${inr(saving)}` : ', the same as a male buyer'}.`
+      })(),
+    },
+    {
+      q: `How much stamp duty applies on a ₹50 lakh home in ${content.displayName}?`,
+      a: (() => {
+        const male = chargesFor(entry, 'male', 5_000_000)
+        const female = chargesFor(entry, 'female', 5_000_000)
+        const joint = chargesFor(entry, 'joint', 5_000_000)
+        return `On a ₹50 lakh home in ${content.displayName}, government charges are ${inr(male.total)} for a male buyer (${inr(male.stampDuty)} stamp duty + ${inr(male.registration)} registration), ${inr(female.total)} for a female buyer and ${inr(joint.total)} for joint male-female owners. This is cash on top of the property price; banks do not usually finance it.`
+      })(),
     },
     {
       q: `When is stamp duty paid on under-construction property in ${content.displayName}?`,

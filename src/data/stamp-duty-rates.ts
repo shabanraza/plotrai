@@ -82,21 +82,21 @@ export const STAMP_DUTY: ReadonlyArray<StateEntry> = [
       male: 5,
       female: 5,
       joint: 5,
-      registration: 1,
-      note: '3% for ₹21–45 lakh, 2% below ₹21 lakh.',
+      registration: 2,
+      note: 'Registration is 2% from 31 Aug 2025 (was 1%). Reduced rates of 2% (under ₹20 lakh) and 3% (up to ₹45 lakh) were brought in for first registration of apartments in 2020–21. Confirm on the Kaveri portal that they still apply.',
     },
     cities: [
       {
         city: 'Bangalore',
-        rates: { male: 5, female: 5, joint: 5, registration: 1 },
+        rates: { male: 5, female: 5, joint: 5, registration: 2 },
       },
       {
         city: 'Mysore',
-        rates: { male: 5, female: 5, joint: 5, registration: 1 },
+        rates: { male: 5, female: 5, joint: 5, registration: 2 },
       },
       {
         city: 'Mangalore',
-        rates: { male: 5, female: 5, joint: 5, registration: 1 },
+        rates: { male: 5, female: 5, joint: 5, registration: 2 },
       },
     ],
   },
@@ -133,26 +133,26 @@ export const STAMP_DUTY: ReadonlyArray<StateEntry> = [
     default: {
       male: 7,
       female: 6,
-      joint: 6.5,
+      joint: 7,
       registration: 1,
-      note: 'Female buyers get ₹10,000 rebate (effectively 1% lower up to ₹10 lakh).',
+      note: 'Women buyers get 1% off stamp duty on property worth up to ₹1 crore (UP cabinet decision, July 2025). Whether joint ownership with a man qualifies, and how property above ₹1 crore is treated, is decided at the sub-registrar office. Check before you register.',
     },
     cities: [
       {
         city: 'Lucknow',
-        rates: { male: 7, female: 6, joint: 6.5, registration: 1 },
+        rates: { male: 7, female: 6, joint: 7, registration: 1 },
       },
       {
         city: 'Noida',
-        rates: { male: 7, female: 6, joint: 6.5, registration: 1 },
+        rates: { male: 7, female: 6, joint: 7, registration: 1 },
       },
       {
         city: 'Greater Noida',
-        rates: { male: 7, female: 6, joint: 6.5, registration: 1 },
+        rates: { male: 7, female: 6, joint: 7, registration: 1 },
       },
       {
         city: 'Ghaziabad',
-        rates: { male: 7, female: 6, joint: 6.5, registration: 1 },
+        rates: { male: 7, female: 6, joint: 7, registration: 1 },
       },
     ],
   },
@@ -214,7 +214,7 @@ export const STAMP_DUTY: ReadonlyArray<StateEntry> = [
       joint: 6,
       registration: 1,
       registrationCap: 50000,
-      note: 'Registration capped at ₹50,000 in urban areas.',
+      note: 'Urban rates shown. Rural rates are 5% for men, 3% for women and 4% joint. Registration is a fixed fee by value bracket, up to ₹50,000; estimated here as 1% capped at ₹50,000.',
     },
     cities: [
       {
@@ -269,8 +269,8 @@ export const STAMP_DUTY: ReadonlyArray<StateEntry> = [
     state: 'Chandigarh (UT)',
     default: { male: 5, female: 4, joint: 4.5, registration: 1 },
   },
-  // Added 2026-11-02 from secondary sources (no official rate table online) — see rateSources
-  // in state-stamp-duty-content.ts.
+  // Verified Dec 2026 against the department's notifications — see rateSources in
+  // state-stamp-duty-content.ts.
   {
     state: 'Uttarakhand',
     default: {
@@ -278,8 +278,8 @@ export const STAMP_DUTY: ReadonlyArray<StateEntry> = [
       female: 3.75,
       joint: 5,
       registration: 2,
-      registrationCap: 25000,
-      note: 'The 3.75% women’s rate applies only to property valued up to ₹25 lakh; above that women pay 5%. Some sources quote a ₹50,000 registration cap — confirm at the sub-registrar.',
+      registrationCap: 50000,
+      note: 'Women pay 3.75% on the first ₹25 lakh of value and 5% on the rest; the concession can be used twice in a lifetime. Registration is 2%, capped at ₹50,000 (raised from ₹25,000 on 16 Nov 2025).',
     },
   },
   {
@@ -309,7 +309,7 @@ export const STAMP_DUTY: ReadonlyArray<StateEntry> = [
       female: 4,
       joint: 4,
       registration: 4,
-      note: 'From FY 2026–27 women get a 50% reduction in the 4% registration fee for property in their name (not reflected in the total above). Verify on ngdrs.cg.gov.in before registration.',
+      note: 'From FY 2026–27 a woman sole buyer gets 50% off the registration fee (included in our rupee totals). Joint ownership treatment not confirmed; ask the sub-registrar.',
     },
   },
 ]
