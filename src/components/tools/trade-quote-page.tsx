@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { toast } from 'sonner'
 import { NumberField, parseNumber } from '#/components/tools/calc-fields'
 import { NextStepCard } from '#/components/tools/next-step-card'
+import { HisaabkroCta } from '#/components/tools/hisaabkro-cta'
 import { ToolFaq } from '#/components/tools/tool-faq'
 import { ToolPageShell } from '#/components/tools/tool-page-shell'
 import { ToolSection } from '#/components/tools/tool-section'
@@ -357,6 +358,9 @@ export function TradeQuotePage({
         {afterDownload}
 
         <NextStepCard from={content.path} />
+
+        {/* A work order is issued by the owner, who has nothing to invoice. */}
+        {tool !== 'work-order' && <HisaabkroCta tool={tool} />}
 
         <ToolSection label={content.context.title}>
           <div className="flex max-w-[68ch] flex-col gap-4 text-base leading-7 text-[var(--foreground)]/80">
