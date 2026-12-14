@@ -432,7 +432,7 @@ export const COST_BLOG_ARTICLES = [
     path: '/blog/30x40-house-construction-cost',
     title: '30x40 house construction cost in India (2026)',
     description:
-      'Construction cost for a 30x40 (1,200 sq ft) plot in 2026: ground floor and G+1 budgets by finish, a worked city example, what is excluded and how to save.',
+      'A 30x40 site is 1,200 sq ft. Construction cost for it in 2026: ground floor and G+1 budgets by finish, a worked city example, what is excluded and how to save.',
     cluster: 'materials-cost',
     topicHubPath: '/construction-materials',
     datePublished: '2026-11-02',

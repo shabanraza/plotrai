@@ -218,6 +218,10 @@ export const PLOT_CONVERTER_FAQS: ReadonlyArray<FaqItem> = [
     a: 'A 100 gaj plot is 900 square feet, because 1 gaj = 9 square feet. In feet, a 100 gaj plot may be 30 ft × 30 ft, 20 ft × 45 ft, or another layout with the same total 900 sq ft area.',
   },
   {
+    q: 'How many acres is 100 gaj?',
+    a: '100 gaj is about 0.0207 acre, because 1 acre = 4,840 gaj (100 ÷ 4,840). In other words, 100 gaj is roughly 2% of an acre, or 900 square feet. To go the other way, multiply acres by 4,840 to get gaj.',
+  },
+  {
     q: 'How many square feet are in 1 acre?',
     a: '1 acre = 43,560 square feet = 4,840 square yards = 4,047 square meters. In Indian land units, 1 acre ≈ 4 bigha (UP) ≈ 18 ground (Tamil Nadu) ≈ 100 cents (Kerala/Karnataka).',
   },
