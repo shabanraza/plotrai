@@ -25,7 +25,7 @@ describe('state stamp duty pages', () => {
 
     // No concession: lead with "stamp duty and registration charges in <state>".
     expect(meta('gujarat').title).toBe(
-      'Stamp Duty and Registration Charges in Gujarat 2026: 4.9% + 1% · Plotr Ai',
+      'Stamp Duty in Gujarat 2026: 4.9% + 1% Registration Charges · Plotr Ai',
     )
     expect(meta('gujarat').description).toContain('4.9% for both men and women')
 

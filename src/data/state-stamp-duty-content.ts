@@ -319,8 +319,10 @@ export function buildStateMeta(content: StateContent): { title: string; descript
     const registration = sameRegistration ? ` + ${regMale}% Registration` : ''
     title = `Stamp Duty in ${name} 2026: ${r.male}%, ${r.female}% for Women${registration} · Plotr Ai`
   } else {
-    const registration = sameRegistration ? `: ${r.male}% + ${regMale}%` : `: ${r.male}%`
-    title = `Stamp Duty and Registration Charges in ${name} 2026${registration} · Plotr Ai`
+    const registration = sameRegistration
+      ? `${r.male}% + ${regMale}% Registration Charges`
+      : `${r.male}%`
+    title = `Stamp Duty in ${name} 2026: ${registration} · Plotr Ai`
   }
 
   const rates = hasConcession
