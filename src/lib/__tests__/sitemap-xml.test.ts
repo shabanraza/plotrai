@@ -26,4 +26,12 @@ describe('public/sitemap.xml', () => {
       locs.add(href)
     }
   })
+
+  it('leaves out the solar city pages, which are noindex', () => {
+    const locs = Array.from(doc.getElementsByTagName('loc')).map(
+      (l) => l.textContent ?? '',
+    )
+    expect(locs.some((l) => l.includes('/solar-panel-cost/'))).toBe(false)
+    expect(locs).toContain('https://plotrai.in/solar-panel-cost-calculator')
+  })
 })

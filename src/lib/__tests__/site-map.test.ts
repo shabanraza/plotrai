@@ -103,6 +103,8 @@ describe('site map coverage', () => {
     const { readFileSync } = await import('node:fs')
     const sitemap = readFileSync('public/sitemap.xml', 'utf8')
     for (const entry of SITE_ENTRIES) {
+      // Solar city pages are noindex for now, so they are not in the sitemap
+      if (entry.to.startsWith('/solar-panel-cost/')) continue
       // Some entries split the closing tag across lines, so match up to "<" only
       expect(sitemap, entry.to).toContain(`<loc>https://plotrai.in${entry.to}<`)
     }

@@ -15,13 +15,15 @@ function city(slug: string) {
 }
 
 describe('solar city pages', () => {
-  it('lists every city in the sitemap with distinct titles', () => {
+  it('keeps every city out of the sitemap (noindex) and gives distinct titles', () => {
     const sitemap = readFileSync(
       resolve(process.cwd(), 'public/sitemap.xml'),
       'utf8',
     )
     for (const c of SOLAR_CITIES) {
-      expect(sitemap).toContain(`https://plotrai.in/solar-panel-cost/${c.slug}`)
+      expect(sitemap).not.toContain(
+        `https://plotrai.in/solar-panel-cost/${c.slug}`,
+      )
     }
     const titles = SOLAR_CITIES.map((c) => buildSolarCityContent(c).title)
     expect(new Set(titles).size).toBe(titles.length)

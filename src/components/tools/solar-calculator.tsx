@@ -4,6 +4,7 @@ import { useMemo, useState } from 'react'
 import { NumberField, parseNumber } from '#/components/tools/calc-fields'
 import { QuantityToolPage } from '#/components/tools/quantity-tool-page'
 import { ToolSection } from '#/components/tools/tool-section'
+import { Alert, AlertDescription, AlertTitle } from '#/components/ui/alert'
 import {
   FieldDescription,
   FieldGroup,
@@ -98,6 +99,25 @@ export function SolarCalculator({
       }
       inputs={
         <>
+          <Alert>
+            <AlertTitle>New PM Surya Ghar applications are paused</AlertTitle>
+            <AlertDescription>
+              On 18 December 2026 the Ministry of New and Renewable Energy
+              reportedly stopped taking new applications because the one crore
+              household target was reached. Applications already made continue.
+              The subsidy amounts below are what the scheme pays when it is open,
+              so check{' '}
+              <a
+                href="https://pmsuryaghar.gov.in/"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-[var(--brand)] underline-offset-4 hover:underline"
+              >
+                pmsuryaghar.gov.in
+              </a>{' '}
+              for when new applications reopen.
+            </AlertDescription>
+          </Alert>
           <ToolSection
             label="Your electricity use"
             description="Take the units from your last few bills, not the amount."
