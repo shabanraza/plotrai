@@ -102,7 +102,7 @@ function StateStampDutyPage() {
         { label: 'Stamp duty', href: '/stamp-duty-calculator' },
         { label: content.displayName },
       ]}
-      eyebrow={{ icon: Calculator, label: `Stamp Duty · ${content.displayName}` }}
+      eyebrow={{ icon: Calculator, label: `Stamp duty · ${content.displayName}` }}
       title={`${content.displayName} stamp duty calculator 2026`}
       tagline={`Stamp duty + registration rates for ${content.displayName}, with male, female, and joint buyer breakdowns. Updated ${STAMP_DUTY_LAST_UPDATED}.`}
       variant="single-column"
@@ -140,7 +140,7 @@ function StateStampDutyPage() {
                   <TableCell className="font-medium">
                     Female{' '}
                     {womenSavings > 0 && (
-                      <Badge variant="secondary" className="ml-2 font-mono text-[10px]">
+                      <Badge variant="secondary" className="ml-2 text-xs tabular-nums">
                         −{womenSavings.toFixed(2)}%
                       </Badge>
                     )}
