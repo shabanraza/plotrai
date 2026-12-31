@@ -50,7 +50,12 @@ export const Route = createFileRoute('/convert/$pair')({
     if (!page) return {}
     const name = pageTitle(page)
     const one = formatArea(pageFactor(page))
-    const headline = page.commonValues.includes(100) ? 100 : page.commonValues[1] ?? 1
+    // Lead with the amount people search: 100 where listed, otherwise "1 <unit>".
+    const headline = page.commonValues.includes(100)
+      ? 100
+      : page.commonValues.includes(1)
+        ? 1
+        : page.commonValues[1] ?? 1
     const headlineValue = formatArea(convertForPage(page, headline))
     const path = `/convert/${page.slug}`
     const title = `${name} Converter — ${qualifiedUnit(page, headline)} = ${headlineValue} ${page.toShort} · Plotr Ai`
