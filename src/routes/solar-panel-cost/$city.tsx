@@ -12,8 +12,15 @@ export const Route = createFileRoute('/solar-panel-cost/$city')({
     if (!city) throw notFound()
     return { city }
   },
-  head: ({ loaderData }) =>
-    loaderData ? finishingHead(buildSolarCityContent(loaderData.city)) : {},
+  head: ({ loaderData }) => {
+    if (!loaderData) return {}
+    const head = finishingHead(buildSolarCityContent(loaderData.city))
+    // Kept out of search results until each page has its own sourced local figures
+    return {
+      ...head,
+      meta: [...head.meta, { name: 'robots', content: 'noindex, follow' }],
+    }
+  },
   component: SolarCityPage,
 })
 
